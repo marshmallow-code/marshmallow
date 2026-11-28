@@ -1231,6 +1231,12 @@ class Boolean(Field[bool]):
 
 
 _D = typing.TypeVar("_D", dt.datetime, dt.date, dt.time)
+_Timespec = typing.Literal[
+    "auto", "hours", "minutes", "seconds", "milliseconds", "microseconds"
+]
+_VALID_TIMESPECS: frozenset[str] = frozenset(
+    {"auto", "hours", "minutes", "seconds", "milliseconds", "microseconds"}
+)
 
 
 class _TemporalField(Field[_D], metaclass=abc.ABCMeta):
@@ -1305,6 +1311,9 @@ class DateTime(_TemporalField[dt.datetime]):
     :param format: Either ``"rfc"`` (for RFC822), ``"iso"`` (for ISO8601),
         ``"timestamp"``, ``"timestamp_ms"`` (for a POSIX timestamp) or a date format string.
         If `None`, defaults to "iso".
+    :param timespec: Optional ISO8601 time precision passed to :meth:`datetime.datetime.isoformat`
+        (one of ``"auto"``, ``"hours"``, ``"minutes"``, ``"seconds"``, ``"milliseconds"``,
+        or ``"microseconds"``). Only supported when ``format`` is ``"iso"`` or ``"iso8601"``.
     :param kwargs: The same keyword arguments that :class:`Field` receives.
 
     .. versionchanged:: 3.0.0rc9
@@ -1337,6 +1346,36 @@ class DateTime(_TemporalField[dt.datetime]):
 
     SCHEMA_OPTS_VAR_NAME = "datetimeformat"
 
+    def __init__(
+        self,
+        format: str | None = None,  # noqa: A002
+        *,
+        timespec: _Timespec | None = None,
+        **kwargs: Unpack[_BaseFieldKwargs],
+    ) -> None:
+        if timespec is not None and timespec not in _VALID_TIMESPECS:
+            raise ValueError(
+                f"Invalid timespec {timespec!r}. "
+                f"Must be one of: {', '.join(sorted(_VALID_TIMESPECS))}."
+            )
+        super().__init__(format=format, **kwargs)
+        self.timespec = timespec
+
+    def _serialize(
+        self, value: dt.datetime | None, attr, obj, **kwargs
+    ) -> str | float | None:
+        if value is None:
+            return None
+        if self.timespec is not None:
+            data_format = self.format or self.DEFAULT_FORMAT
+            if data_format not in ("iso", "iso8601"):
+                raise ValueError(
+                    "'timespec' is only supported with 'iso' or 'iso8601' format, "
+                    f"not {data_format!r}."
+                )
+            return value.isoformat(timespec=self.timespec)
+        return super()._serialize(value, attr, obj, **kwargs)
+
     @staticmethod
     def _make_object_from_format(value, data_format) -> dt.datetime:
         return dt.datetime.strptime(value, data_format)
@@ -1350,6 +1389,7 @@ class NaiveDateTime(DateTime):
         aware datetimes are rejected. If not `None`, aware datetimes are
         converted to this timezone before their timezone information is
         removed.
+    :param timespec: See :class:`DateTime`.
     :param kwargs: The same keyword arguments that :class:`Field` receives.
 
     .. versionadded:: 3.0.0rc9
@@ -1362,9 +1402,10 @@ class NaiveDateTime(DateTime):
         format: str | None = None,  # noqa: A002
         *,
         timezone: dt.timezone | None = None,
+        timespec: _Timespec | None = None,
         **kwargs: Unpack[_BaseFieldKwargs],
     ) -> None:
-        super().__init__(format=format, **kwargs)
+        super().__init__(format=format, timespec=timespec, **kwargs)
         self.timezone = timezone
 
     def _deserialize(self, value, attr, data, **kwargs) -> dt.datetime:
@@ -1387,6 +1428,7 @@ class AwareDateTime(DateTime):
     :param default_timezone: Used on deserialization. If `None`, naive
         datetimes are rejected. If not `None`, naive datetimes are set to this
         timezone.
+    :param timespec: See :class:`DateTime`.
     :param kwargs: The same keyword arguments that :class:`Field` receives.
 
     .. versionadded:: 3.0.0rc9
@@ -1399,9 +1441,10 @@ class AwareDateTime(DateTime):
         format: str | None = None,  # noqa: A002
         *,
         default_timezone: dt.tzinfo | None = None,
+        timespec: _Timespec | None = None,
         **kwargs: Unpack[_BaseFieldKwargs],
     ) -> None:
-        super().__init__(format=format, **kwargs)
+        super().__init__(format=format, timespec=timespec, **kwargs)
         self.default_timezone = default_timezone
 
     def _deserialize(self, value, attr, data, **kwargs) -> dt.datetime:
@@ -1424,6 +1467,9 @@ class Time(_TemporalField[dt.time]):
 
     :param format: Either ``"iso"`` (for ISO8601) or a date format string.
         If `None`, defaults to "iso".
+    :param timespec: Optional ISO8601 time precision passed to :meth:`datetime.time.isoformat`
+        (one of ``"auto"``, ``"hours"``, ``"minutes"``, ``"seconds"``, ``"milliseconds"``,
+        or ``"microseconds"``). Only supported when ``format`` is ``"iso"`` or ``"iso8601"``.
     :param kwargs: The same keyword arguments that :class:`Field` receives.
     """
 
@@ -1442,6 +1488,36 @@ class Time(_TemporalField[dt.time]):
     OBJ_TYPE = "time"
 
     SCHEMA_OPTS_VAR_NAME = "timeformat"
+
+    def __init__(
+        self,
+        format: str | None = None,  # noqa: A002
+        *,
+        timespec: _Timespec | None = None,
+        **kwargs: Unpack[_BaseFieldKwargs],
+    ) -> None:
+        if timespec is not None and timespec not in _VALID_TIMESPECS:
+            raise ValueError(
+                f"Invalid timespec {timespec!r}. "
+                f"Must be one of: {', '.join(sorted(_VALID_TIMESPECS))}."
+            )
+        super().__init__(format=format, **kwargs)
+        self.timespec = timespec
+
+    def _serialize(
+        self, value: dt.time | None, attr, obj, **kwargs
+    ) -> str | float | None:
+        if value is None:
+            return None
+        if self.timespec is not None:
+            data_format = self.format or self.DEFAULT_FORMAT
+            if data_format not in ("iso", "iso8601"):
+                raise ValueError(
+                    "'timespec' is only supported with 'iso' or 'iso8601' format, "
+                    f"not {data_format!r}."
+                )
+            return value.isoformat(timespec=self.timespec)
+        return super()._serialize(value, attr, obj, **kwargs)
 
     @staticmethod
     def _make_object_from_format(value, data_format):

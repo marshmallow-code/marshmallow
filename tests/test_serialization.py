@@ -655,6 +655,73 @@ class TestFieldSerialization:
         field = fields.Time(format=fmt)
         assert field.serialize("birthtime", user) == user.birthtime.strftime(fmt)
 
+    @pytest.mark.parametrize(
+        ("timespec", "expected"),
+        [
+            ("auto", "2022-08-09T16:38:44.165105+00:00"),
+            ("hours", "2022-08-09T16+00:00"),
+            ("minutes", "2022-08-09T16:38+00:00"),
+            ("seconds", "2022-08-09T16:38:44+00:00"),
+            ("milliseconds", "2022-08-09T16:38:44.165+00:00"),
+            ("microseconds", "2022-08-09T16:38:44.165105+00:00"),
+        ],
+    )
+    @pytest.mark.parametrize("fmt", [None, "iso", "iso8601"])
+    def test_datetime_field_timespec(self, fmt, timespec, expected):
+        value = dt.datetime(2022, 8, 9, 16, 38, 44, 165105, tzinfo=dt.UTC)
+        field = fields.DateTime(format=fmt, timespec=timespec)
+        assert field.serialize("d", {"d": value}) == expected
+        assert field.serialize("d", {"d": None}) is None
+
+    def test_datetime_subclasses_timespec(self):
+        naive_val = dt.datetime(2022, 8, 9, 16, 38, 44, 165105)
+        aware_val = dt.datetime(2022, 8, 9, 16, 38, 44, 165105, tzinfo=dt.UTC)
+        assert (
+            fields.NaiveDateTime(timespec="milliseconds").serialize(
+                "d", {"d": naive_val}
+            )
+            == "2022-08-09T16:38:44.165"
+        )
+        assert (
+            fields.AwareDateTime(timespec="milliseconds").serialize(
+                "d", {"d": aware_val}
+            )
+            == "2022-08-09T16:38:44.165+00:00"
+        )
+
+    @pytest.mark.parametrize(
+        ("timespec", "expected"),
+        [
+            ("hours", "16"),
+            ("minutes", "16:38"),
+            ("seconds", "16:38:44"),
+            ("milliseconds", "16:38:44.165"),
+            ("microseconds", "16:38:44.165105"),
+        ],
+    )
+    def test_time_field_timespec(self, timespec, expected):
+        value = dt.time(16, 38, 44, 165105)
+        field = fields.Time(timespec=timespec)
+        assert field.serialize("t", {"t": value}) == expected
+        assert field.serialize("t", {"t": None}) is None
+
+    def test_timespec_validation_errors(self):
+        with pytest.raises(ValueError, match="Invalid timespec"):
+            fields.DateTime(timespec="nanoseconds")  # type: ignore[arg-type]
+
+        with pytest.raises(ValueError, match="Invalid timespec"):
+            fields.Time(timespec="nanoseconds")  # type: ignore[arg-type]
+
+        with pytest.raises(ValueError, match="only supported with 'iso'"):
+            fields.DateTime(format="rfc", timespec="milliseconds").serialize(
+                "d", {"d": dt.datetime(2022, 8, 9, 16, 38, 44, 165105)}
+            )
+
+        with pytest.raises(ValueError, match="only supported with 'iso'"):
+            fields.Time(format="%H:%M:%S", timespec="milliseconds").serialize(
+                "t", {"t": dt.time(16, 38, 44, 165105)}
+            )
+
     def test_date_field(self, user):
         field = fields.Date()
         assert field.serialize("birthdate", user) == user.birthdate.isoformat()
