@@ -530,6 +530,38 @@ Python compatibility
 
 The marshmallow 3.x series requires Python 3.
 
+Methods are not called automatically when serializing objects
+**************************************************************
+
+In marshmallow 2, a field matching a method on an object could serialize the
+method's return value. In marshmallow 3, attribute access returns the method
+itself, which can cause a field to raise a ``TypeError``. Use a
+`Method <marshmallow.fields.Method>` field to call an object's method explicitly.
+
+.. code-block:: python
+
+    from marshmallow import Schema, fields
+
+
+    class User:
+        def number(self):
+            return 1
+
+
+    # 2.x: serializes to {"number": 1.0}
+    class UserSchema(Schema):
+        number = fields.Number()
+
+
+    # 3.x: call the method explicitly with a Method field
+    class UserSchema(Schema):
+        number = fields.Method("get_number")
+
+        def get_number(self, obj):
+            return obj.number()
+
+See issue :issue:`1758` for more details.
+
 
 Schemas are always strict
 *************************
