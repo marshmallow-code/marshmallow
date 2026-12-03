@@ -17,6 +17,9 @@ Bug fixes:
 - Improve handling of booleans and oversized values in
   `TimeDelta <marshmallow.fields.TimeDelta>` (:pr:`3084`).
 - Fix `Pluck` handling of empty data_key (:pr:`3082`).
+- A value rejected by a `validates <marshmallow.decorators.validates>` hook is
+  removed from ``ValidationError.valid_data`` when the field sets ``attribute``
+  (:pr:`3091`). Thanks :user:`dylanpulver` for the PR.
 
 Other changes:
 
