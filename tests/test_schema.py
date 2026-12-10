@@ -1090,6 +1090,235 @@ def test_nested_instance_exclude():
     assert schema.dump(full_album) == album
 
 
+class TestNestedInstanceDottedOptions:
+    """Dotted only/exclude passed to Nested with a schema instance (#2165)."""
+
+    class DetailsSchema(Schema):
+        name = fields.Str()
+        city = fields.Str()
+
+    class StudentSchema(Schema):
+        id = fields.Int()
+        details = fields.Nested(lambda: TestNestedInstanceDottedOptions.DetailsSchema())
+
+    data = {"student": {"id": 1, "details": {"name": "Dheeraj", "city": "Hyderabad"}}}
+
+    def test_dotted_only_callable_returning_instance(self):
+        class SchoolSchema(Schema):
+            student = fields.Nested(
+                lambda: self.StudentSchema(), only=("details.name",)
+            )
+
+        schema = SchoolSchema()
+        expected = {"student": {"details": {"name": "Dheeraj"}}}
+        assert schema.dump(self.data) == expected
+        assert schema.load(expected) == expected
+
+    def test_dotted_only_instance(self):
+        class SchoolSchema(Schema):
+            student = fields.Nested(self.StudentSchema(), only=("details.name",))
+
+        assert SchoolSchema().dump(self.data) == {
+            "student": {"details": {"name": "Dheeraj"}}
+        }
+
+    def test_dotted_exclude_instance(self):
+        class SchoolSchema(Schema):
+            student = fields.Nested(self.StudentSchema(), exclude=("details.city",))
+
+        assert SchoolSchema().dump(self.data) == {
+            "student": {"id": 1, "details": {"name": "Dheeraj"}}
+        }
+
+    def test_multiple_levels(self):
+        class StreetSchema(Schema):
+            name = fields.Str()
+            number = fields.Int()
+
+        class AddressSchema(Schema):
+            street = fields.Nested(StreetSchema())
+            zip = fields.Str()
+
+        class PersonSchema(Schema):
+            address = fields.Nested(AddressSchema())
+            age = fields.Int()
+
+        class TeamSchema(Schema):
+            lead = fields.Nested(PersonSchema(), only=("address.street.name",))
+
+        data = {
+            "lead": {
+                "age": 30,
+                "address": {"zip": "1", "street": {"name": "Main", "number": 5}},
+            }
+        }
+        assert TeamSchema().dump(data) == {
+            "lead": {"address": {"street": {"name": "Main"}}}
+        }
+
+    def test_child_only_restriction_is_preserved(self):
+        class RestrictedStudentSchema(Schema):
+            id = fields.Int()
+            details = fields.Nested(self.DetailsSchema(), only=("name",))
+
+        class SchoolSchema(Schema):
+            student = fields.Nested(
+                RestrictedStudentSchema(), only=("details.name", "details.city")
+            )
+
+        # "city" was already excluded by the child's own only
+        assert SchoolSchema().dump(self.data) == {
+            "student": {"details": {"name": "Dheeraj"}}
+        }
+
+    def test_child_exclude_restriction_is_preserved(self):
+        class RestrictedStudentSchema(Schema):
+            id = fields.Int()
+            details = fields.Nested(self.DetailsSchema(), exclude=("city",))
+
+        class SchoolSchema(Schema):
+            student = fields.Nested(
+                RestrictedStudentSchema(), exclude=("details.name",)
+            )
+
+        assert SchoolSchema().dump(self.data) == {"student": {"id": 1, "details": {}}}
+
+    def test_child_schema_only_restriction_is_preserved(self):
+        class SchoolSchema(Schema):
+            student = fields.Nested(
+                self.StudentSchema(only=("id",)), only=("details.name",)
+            )
+
+        # "details" is not allowed by the child's own only
+        assert SchoolSchema().dump(self.data) == {"student": {}}
+
+    def test_does_not_modify_shared_instance(self):
+        shared = self.StudentSchema()
+
+        class OnlyNameSchema(Schema):
+            student = fields.Nested(shared, only=("details.name",))
+
+        class OnlyCitySchema(Schema):
+            student = fields.Nested(shared, only=("details.city",))
+
+        class ExcludeNameSchema(Schema):
+            student = fields.Nested(shared, exclude=("details.name",))
+
+        assert OnlyNameSchema().dump(self.data) == {
+            "student": {"details": {"name": "Dheeraj"}}
+        }
+        assert OnlyCitySchema().dump(self.data) == {
+            "student": {"details": {"city": "Hyderabad"}}
+        }
+        assert ExcludeNameSchema().dump(self.data) == {
+            "student": {"id": 1, "details": {"city": "Hyderabad"}}
+        }
+        # The shared instance itself is unchanged
+        assert shared.dump(self.data["student"]) == self.data["student"]
+        assert shared.only is None
+        assert shared.exclude == set()
+
+    def _shared_student(self, warm, student_schema=None):
+        shared = (student_schema or self.StudentSchema)()
+        if warm:
+            # Use the instance first, which also caches its nested schemas
+            shared.dump(self.data["student"])
+        return shared
+
+    @pytest.mark.parametrize("warm", [False, True])
+    def test_dotted_only_with_previously_used_instance(self, warm):
+        shared = self._shared_student(warm)
+        cached = shared.declared_fields["details"]._schema
+
+        class SchoolSchema(Schema):
+            student = fields.Nested(shared, only=("details.name",))
+
+        assert SchoolSchema().dump(self.data) == {
+            "student": {"details": {"name": "Dheeraj"}}
+        }
+        # The shared instance, its fields and their cache are unchanged
+        assert shared.declared_fields["details"]._schema is cached
+        assert shared.only is None
+        assert shared.exclude == set()
+        assert shared.declared_fields["details"].only is None
+        assert shared.dump(self.data["student"]) == self.data["student"]
+
+    @pytest.mark.parametrize("warm", [False, True])
+    def test_dotted_exclude_with_previously_used_instance(self, warm):
+        shared = self._shared_student(warm)
+        cached = shared.declared_fields["details"]._schema
+
+        class SchoolSchema(Schema):
+            student = fields.Nested(shared, exclude=("details.name",))
+
+        assert SchoolSchema().dump(self.data) == {
+            "student": {"id": 1, "details": {"city": "Hyderabad"}}
+        }
+        assert shared.declared_fields["details"]._schema is cached
+        assert shared.exclude == set()
+        assert not shared.declared_fields["details"].exclude
+        assert shared.dump(self.data["student"]) == self.data["student"]
+
+    @pytest.mark.parametrize("warm", [False, True])
+    def test_child_restrictions_with_previously_used_instance(self, warm):
+        class OnlyNameStudentSchema(Schema):
+            id = fields.Int()
+            details = fields.Nested(self.DetailsSchema(), only=("name", "city"))
+
+        class ExcludeCityStudentSchema(Schema):
+            id = fields.Int()
+            details = fields.Nested(self.DetailsSchema(), exclude=("city",))
+
+        shared_only = self._shared_student(warm, OnlyNameStudentSchema)
+        shared_exclude = self._shared_student(warm, ExcludeCityStudentSchema)
+
+        class SchoolSchema(Schema):
+            with_only = fields.Nested(shared_only, only=("details.name",))
+            with_exclude = fields.Nested(shared_exclude, exclude=("details.name",))
+
+        # The parent narrows the child's own restriction, never widens it
+        data = {"with_only": self.data["student"], "with_exclude": self.data["student"]}
+        assert SchoolSchema().dump(data) == {
+            "with_only": {"details": {"name": "Dheeraj"}},
+            "with_exclude": {"id": 1, "details": {}},
+        }
+
+    @pytest.mark.parametrize("warm", [False, True])
+    def test_nested_in_list_and_dict_with_previously_used_instance(self, warm):
+        class OrderSchema(Schema):
+            id = fields.Int()
+            items = fields.List(fields.Nested(self.DetailsSchema()))
+            by_key = fields.Dict(values=fields.Nested(self.DetailsSchema()))
+
+        order = {
+            "id": 1,
+            "items": [{"name": "a", "city": "x"}],
+            "by_key": {"k": {"name": "b", "city": "y"}},
+        }
+        shared = OrderSchema()
+        if warm:
+            shared.dump(order)
+
+        class OnlySchema(Schema):
+            order = fields.Nested(shared, only=("items.name", "by_key.name"))
+
+        class ExcludeSchema(Schema):
+            order = fields.Nested(shared, exclude=("items.city", "by_key.city"))
+
+        only_name = {"items": [{"name": "a"}], "by_key": {"k": {"name": "b"}}}
+        assert OnlySchema().dump({"order": order}) == {"order": only_name}
+        assert ExcludeSchema().dump({"order": order}) == {
+            "order": {"id": 1, **only_name}
+        }
+        assert shared.dump(order) == order
+
+    def test_plain_only_still_works(self):
+        class SchoolSchema(Schema):
+            student = fields.Nested(self.StudentSchema(), only=("id",))
+
+        assert SchoolSchema().dump(self.data) == {"student": {"id": 1}}
+
+
 def test_meta_nested_exclude():
     class ChildSchema(Schema):
         foo = fields.Raw()

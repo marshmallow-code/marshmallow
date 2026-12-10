@@ -465,6 +465,25 @@ class Raw(Field[typing.Any]):
     """Field that applies no formatting."""
 
 
+def _reset_nested_caches(field: Field) -> Field:
+    """Return a copy of ``field`` with cached nested schemas cleared,
+    including those of container inner fields. The original is not modified.
+    """
+    field = copy.copy(field)
+    if isinstance(field, Nested):
+        field._schema = None
+    elif isinstance(field, List):
+        field.inner = _reset_nested_caches(field.inner)
+    elif isinstance(field, Tuple):
+        field.tuple_fields = [_reset_nested_caches(f) for f in field.tuple_fields]
+    elif isinstance(field, Mapping):
+        if field.key_field:
+            field.key_field = _reset_nested_caches(field.key_field)
+        if field.value_field:
+            field.value_field = _reset_nested_caches(field.value_field)
+    return field
+
+
 class Nested(Field):
     """Allows you to nest a :class:`Schema <marshmallow.Schema>`
     inside a field.
@@ -567,6 +586,12 @@ class Nested(Field):
 
             if isinstance(nested, Schema):
                 self._schema = copy.copy(nested)
+                # Copy fields so the shared instance is never modified, and
+                # drop cached schemas so the new options are respected.
+                self._schema.declared_fields = {
+                    name: _reset_nested_caches(field)
+                    for name, field in nested.declared_fields.items()
+                }
                 # Respect only and exclude and many passed from parent and re-initialize fields
                 set_class = typing.cast("type[set]", self._schema.set_class)
                 if self.only is not None:
@@ -574,12 +599,18 @@ class Nested(Field):
                         original = self._schema.only
                     else:  # only=None -> all fields
                         original = self._schema.fields.keys()
-                    self._schema.only = set_class(self.only) & set_class(original)
+                    allowed = set_class(original)
+                    # Keep dotted paths (e.g. "details.name") whose first
+                    # segment is allowed by the child schema.
+                    self._schema.only = set_class(
+                        name for name in self.only if name.split(".", 1)[0] in allowed
+                    )
                 if self.exclude:
                     original = self._schema.exclude
                     self._schema.exclude = set_class(self.exclude) | set_class(original)
                 if self.many is not None:
                     self._schema.many = self.many
+                self._schema._normalize_nested_options()
                 self._schema._init_fields()
             else:
                 if isinstance(nested, type) and issubclass(nested, Schema):
