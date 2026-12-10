@@ -115,6 +115,29 @@ def get_value(obj, key: str, default=missing):
     return obj
 
 
+def _is_instance_attribute(obj, key):
+    """Check whether `key` is an attribute stored on the instance itself,
+    as opposed to an attribute of the object's type (such as a method).
+
+    Instance attributes live either in the instance ``__dict__`` or in a
+    ``__slots__`` entry declared anywhere in the class hierarchy.
+    """
+    if key in getattr(obj, "__dict__", {}):
+        return True
+    for klass in type(obj).__mro__:
+        slots = klass.__dict__.get("__slots__")
+        if slots is None:
+            continue
+        if isinstance(slots, str):
+            slots = (slots,)
+        if key in slots:
+            # A slot only counts as an instance attribute if it has
+            # actually been set on this instance; reading an unset slot
+            # raises AttributeError.
+            return hasattr(obj, key)
+    return False
+
+
 def _get_value_for_key(obj, key, default):
     if not hasattr(obj, "__getitem__"):
         return getattr(obj, key, default)
@@ -128,7 +151,7 @@ def _get_value_for_key(obj, key, default):
             # of a `dict` subclass), never to attributes of the mapping
             # type, so that built-in methods such as `dict.items` are
             # not returned as values for missing keys.
-            if key in getattr(obj, "__dict__", {}):
+            if _is_instance_attribute(obj, key):
                 return getattr(obj, key, default)
             return default
         return getattr(obj, key, default)

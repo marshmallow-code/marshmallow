@@ -113,6 +113,59 @@ def test_get_value_from_dict_subclass_instance_attribute():
     assert utils.get_value(p, "items", default=123) == 123
 
 
+# regression tests for the __slots__ case of
+# https://github.com/marshmallow-code/marshmallow/issues/648
+def test_get_value_from_dict_subclass_slotted_attribute():
+    # A slot attribute is an instance attribute even though it is not
+    # stored in the instance __dict__, so it is resolved when the key
+    # is missing -- even when the slot name shadows a dict method.
+    # The slot is declared on a base class to exercise the MRO lookup.
+    class SlottedBase(dict):
+        __slots__ = ("items",)
+
+    class SlottedDict(SlottedBase):
+        __slots__ = ()
+
+        def __init__(self, items):
+            super().__init__()
+            self.items = items
+
+    d = SlottedDict(["foo", "bar"])
+    assert "items" not in getattr(d, "__dict__", {})
+    assert utils.get_value(d, "items") == ["foo", "bar"]
+
+
+def test_get_value_from_dict_subclass_unset_slot():
+    # A slot that is declared but never set on the instance is not an
+    # instance attribute, so a method-named key still falls through to
+    # the default instead of resolving to the dict method.
+    class SlottedDict(dict):
+        __slots__ = ("items",)
+
+    d = SlottedDict(a=1)
+    assert utils.get_value(d, "a") == 1
+    assert utils.get_value(d, "items") is utils.missing
+    assert utils.get_value(d, "items", default=123) == 123
+
+
+def test_get_value_from_dict_subclass_slotted_missing_method_key():
+    # A slotted dict subclass without a slot (or key) matching the
+    # requested name behaves like a plain dict for missing keys: the
+    # dict method is not returned as a value.
+    class SlottedDict(dict):
+        __slots__ = ("label",)
+
+        def __init__(self):
+            super().__init__()
+            self.label = "L"
+
+    d = SlottedDict()
+    assert utils.get_value(d, "label") == "L"
+    assert utils.get_value(d, "keys") is utils.missing
+    assert utils.get_value(d, "keys", default=123) == 123
+    assert utils.get_value({}, "keys", default=123) == 123
+
+
 def test_get_value_for_nested_dict_missing_key():
     d = {"p": {"x": 5}}
     assert utils.get_value(d, "p.x") == 5
