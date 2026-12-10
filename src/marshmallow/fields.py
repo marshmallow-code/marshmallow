@@ -1454,6 +1454,19 @@ class Date(_TemporalField[dt.date]):
     :param format: Either ``"iso"`` (for ISO8601) or a date format string.
         If `None`, defaults to "iso".
     :param kwargs: The same keyword arguments that :class:`Field` receives.
+
+    .. note::
+
+        A :class:`datetime.datetime` instance is also accepted on
+        deserialization, because ``datetime`` is a subclass of
+        :class:`datetime.date`. In that case the instance is returned
+        unchanged, with its time component preserved; the date part is
+        not extracted. Call ``.date()`` on the value first if you need
+        the time stripped.
+
+    .. versionchanged:: 4.0.0
+        A ``datetime`` instance passed to ``deserialize`` is now
+        returned unchanged instead of raising a validation error.
     """
 
     #: Default error messages.

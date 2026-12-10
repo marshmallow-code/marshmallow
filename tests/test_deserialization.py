@@ -897,6 +897,17 @@ class TestFieldDeserialization:
         msg = "Not a valid date."
         assert excinfo.value.args[0] == msg
 
+    def test_date_field_deserialization_accepts_datetime(self):
+        # `datetime` is a subclass of `date`, so a `datetime` instance
+        # passes through unchanged, with its time component preserved.
+        # See https://github.com/marshmallow-code/marshmallow/issues/3068
+        field = fields.Date()
+        value = dt.datetime(2014, 8, 21, 12, 30)
+        result = field.deserialize(value)
+        assert result is value
+        assert isinstance(result, dt.datetime)
+        assert (result.hour, result.minute) == (12, 30)
+
     def test_dict_field_deserialization(self):
         data = {"foo": "bar"}
         field = fields.Dict()

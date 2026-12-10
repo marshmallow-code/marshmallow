@@ -1,6 +1,16 @@
 Changelog
 =========
 
+(unreleased)
+------------
+
+Other changes:
+
+- Document that `Date <marshmallow.fields.Date>` accepts
+  `datetime.datetime` instances on deserialization (because
+  ``datetime`` is a subclass of ``date``), returning them unchanged
+  with the time component preserved (:issue:`3068`).
+
 4.4.0 (2026-11-03)
 ------------------
 
