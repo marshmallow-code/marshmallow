@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import inspect
+import types
 import typing
 from collections.abc import Mapping, Sequence
 
@@ -120,17 +121,16 @@ def _is_instance_attribute(obj, key):
     as opposed to an attribute of the object's type (such as a method).
 
     Instance attributes live either in the instance ``__dict__`` or in a
-    ``__slots__`` entry declared anywhere in the class hierarchy.
+    ``__slots__`` entry declared anywhere in the class hierarchy. Slots
+    are detected through the member descriptor Python installs on the
+    declaring class, rather than by reading the ``__slots__``
+    declaration back: the declaration may be an iterator, which class
+    creation consumes, leaving nothing to read.
     """
     if key in getattr(obj, "__dict__", {}):
         return True
     for klass in type(obj).__mro__:
-        slots = klass.__dict__.get("__slots__")
-        if slots is None:
-            continue
-        if isinstance(slots, str):
-            slots = (slots,)
-        if key in slots:
+        if isinstance(klass.__dict__.get(key), types.MemberDescriptorType):
             # A slot only counts as an instance attribute if it has
             # actually been set on this instance; reading an unset slot
             # raises AttributeError.

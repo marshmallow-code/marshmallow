@@ -166,6 +166,32 @@ def test_get_value_from_dict_subclass_slotted_missing_method_key():
     assert utils.get_value({}, "keys", default=123) == 123
 
 
+def test_get_value_from_dict_subclass_iterator_slots_attribute():
+    # __slots__ may be given as an iterator, which Python consumes at
+    # class creation, so the declaration cannot be read back from the
+    # class. The stored slot value is still an instance attribute and
+    # is resolved when the key is missing.
+    class SlottedDict(dict):
+        __slots__ = iter(("items",))
+
+    d = SlottedDict()
+    d.items = 42
+    assert utils.get_value(d, "items") == 42
+
+
+def test_get_value_from_dict_subclass_iterator_slots_unset():
+    # An iterator-declared slot that was never set on the instance is
+    # not an instance attribute, so a method-named key still falls
+    # through to the default.
+    class SlottedDict(dict):
+        __slots__ = iter(("items",))
+
+    d = SlottedDict(a=1)
+    assert utils.get_value(d, "a") == 1
+    assert utils.get_value(d, "items") is utils.missing
+    assert utils.get_value(d, "items", default=123) == 123
+
+
 def test_get_value_for_nested_dict_missing_key():
     d = {"p": {"x": 5}}
     assert utils.get_value(d, "p.x") == 5
