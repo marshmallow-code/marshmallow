@@ -10,6 +10,7 @@ import email.utils
 import ipaddress
 import math
 import numbers
+import threading
 import typing
 import uuid
 from collections.abc import Mapping as _Mapping
@@ -518,7 +519,20 @@ class Nested(Field):
     """
 
     #: Default error messages.
-    default_error_messages = {"type": "Invalid type."}
+    default_error_messages = {
+        "type": "Invalid type.",
+        "too_deep": "Nested data is too deeply nested to process.",
+    }
+
+    #: Maximum depth of nested (de)serialization. Data nested deeper than this
+    #: raises a :exc:`ValidationError` instead of exhausting the Python call stack
+    #: with an uncaught :exc:`RecursionError`. This matters for self-referential
+    #: schemas (e.g. ``fields.Nested(lambda: self.__class__())``) fed deeply nested
+    #: input. Override on a subclass or instance to allow deeper structures.
+    MAX_NESTING_DEPTH = 60
+
+    #: Thread-local recursion counter shared by all ``Nested`` fields.
+    _nesting_depth = threading.local()
 
     def __init__(
         self,
@@ -609,13 +623,20 @@ class Nested(Field):
         ]
 
     def _serialize(self, nested_obj, attr, obj, **kwargs):
-        # Load up the schema first. This allows a RegistryError to be raised
-        # if an invalid schema name was passed
-        schema = self.schema
-        if nested_obj is None:
-            return None
-        many = schema.many or self.many
-        return schema.dump(nested_obj, many=many)
+        depth = getattr(Nested._nesting_depth, "value", 0) + 1
+        if depth > self.MAX_NESTING_DEPTH:
+            raise self.make_error("too_deep")
+        Nested._nesting_depth.value = depth
+        try:
+            # Load up the schema first. This allows a RegistryError to be raised
+            # if an invalid schema name was passed
+            schema = self.schema
+            if nested_obj is None:
+                return None
+            many = schema.many or self.many
+            return schema.dump(nested_obj, many=many)
+        finally:
+            Nested._nesting_depth.value = depth - 1
 
     def _test_collection(self, value: typing.Any) -> None:
         many = self.schema.many or self.many
@@ -651,8 +672,15 @@ class Nested(Field):
         .. versionchanged:: 3.0.0
             Add ``partial`` parameter.
         """
-        self._test_collection(value)
-        return self._load(value, partial=partial)
+        depth = getattr(Nested._nesting_depth, "value", 0) + 1
+        if depth > self.MAX_NESTING_DEPTH:
+            raise self.make_error("too_deep")
+        Nested._nesting_depth.value = depth
+        try:
+            self._test_collection(value)
+            return self._load(value, partial=partial)
+        finally:
+            Nested._nesting_depth.value = depth - 1
 
 
 class Pluck(Nested):

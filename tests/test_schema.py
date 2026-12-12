@@ -2161,6 +2161,95 @@ class TestSelfReference:
         assert data["relatives"][0]["name"] == person.relatives[0].name
         assert data["relatives"][0]["age"] == person.relatives[0].age
 
+    def test_deeply_nested_load_raises_validation_error(self):
+        # A self-referential schema fed deeply nested data must raise a catchable
+        # ValidationError instead of exhausting the call stack with an uncaught
+        # RecursionError.
+        class Node(Schema):
+            child = fields.Nested(lambda: Node())
+
+        def payload(depth):
+            root = current = {}
+            for _ in range(depth):
+                current["child"] = {}
+                current = current["child"]
+            return root
+
+        # within the default cap, loading works normally
+        assert isinstance(Node().load(payload(10)), dict)
+        # beyond it, a ValidationError is raised (never a RecursionError)
+        with pytest.raises(ValidationError) as excinfo:
+            Node().load(payload(fields.Nested.MAX_NESTING_DEPTH + 50))
+        assert "too deeply nested" in str(excinfo.value.messages)
+
+    def test_deeply_nested_dump_raises_validation_error(self):
+        class Node(Schema):
+            child = fields.Nested(lambda: Node())
+
+        def payload(depth):
+            root = current = {}
+            for _ in range(depth):
+                current["child"] = {}
+                current = current["child"]
+            return root
+
+        with pytest.raises(ValidationError):
+            Node().dump(payload(fields.Nested.MAX_NESTING_DEPTH + 50))
+
+    def test_deeply_nested_list_raises_validation_error(self):
+        # List(Nested(self)) routes through the same choke point.
+        class Node(Schema):
+            kids = fields.List(fields.Nested(lambda: Node()))
+
+        def payload(depth):
+            root = current = {}
+            for _ in range(depth):
+                child = {}
+                current["kids"] = [child]
+                current = child
+            return root
+
+        with pytest.raises(ValidationError):
+            Node().load(payload(fields.Nested.MAX_NESTING_DEPTH + 50))
+
+    def test_nesting_depth_limit_is_configurable(self):
+        # The cap is a tunable class attribute; the boundary is exact.
+        class ShallowNested(fields.Nested):
+            MAX_NESTING_DEPTH = 5
+
+        class Node(Schema):
+            child = ShallowNested(lambda: Node())
+
+        def payload(depth):
+            root = current = {}
+            for _ in range(depth):
+                current["child"] = {}
+                current = current["child"]
+            return root
+
+        # a document right at the limit still validates
+        assert isinstance(Node().load(payload(5)), dict)
+        # one level deeper is rejected
+        with pytest.raises(ValidationError):
+            Node().load(payload(6))
+
+    def test_nesting_depth_counter_resets_after_error(self):
+        # The shared thread-local counter must not leak across calls.
+        class Node(Schema):
+            child = fields.Nested(lambda: Node())
+
+        def payload(depth):
+            root = current = {}
+            for _ in range(depth):
+                current["child"] = {}
+                current = current["child"]
+            return root
+
+        with pytest.raises(ValidationError):
+            Node().load(payload(fields.Nested.MAX_NESTING_DEPTH + 50))
+        # a shallow load still succeeds afterwards
+        assert isinstance(Node().load(payload(3)), dict)
+
 
 class RequiredUserSchema(Schema):
     name = fields.Raw(required=True)
