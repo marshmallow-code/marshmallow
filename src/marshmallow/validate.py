@@ -408,7 +408,7 @@ class Length(Validator):
         equal: int | None = None,
         error: str | None = None,
     ):
-        if equal is not None and any([min, max]):
+        if equal is not None and (min is not None or max is not None):
             raise ValueError(
                 "The `equal` parameter was provided, maximum or "
                 "minimum parameter must not be provided."
