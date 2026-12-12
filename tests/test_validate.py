@@ -542,6 +542,10 @@ def test_length_equal():
         validate.Length(None, 5, equal=3)("foo")
     with pytest.raises(ValueError, match=error_message):
         validate.Length(1, 5, equal=3)("foo")
+    with pytest.raises(ValueError, match=error_message):
+        validate.Length(0, None, equal=3)("foo")
+    with pytest.raises(ValueError, match=error_message):
+        validate.Length(None, 0, equal=3)("foo")
 
 
 def test_length_custom_message():
