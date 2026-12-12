@@ -48,8 +48,6 @@ def from_timestamp(value: typing.Any) -> dt.datetime:
     # Then set timezone to None, to let the Field handle adding timezone info.
     try:
         return dt.datetime.fromtimestamp(value, tz=dt.UTC).replace(tzinfo=None)
-    except OverflowError as exc:
-        raise ValueError("Timestamp is too large") from exc
     except OSError as exc:
         raise ValueError("Error converting value to datetime") from exc
 
