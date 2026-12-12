@@ -600,7 +600,7 @@ class TestFieldDeserialization:
     @pytest.mark.parametrize("fmt", ["timestamp", "timestamp_ms"])
     @pytest.mark.parametrize(
         "in_value",
-        ["", "!@#", -1],
+        ["", "!@#", -1, 2**1024],
     )
     def test_invalid_timestamp_field_deserialization(self, fmt, in_value):
         field = fields.DateTime(format=fmt)
@@ -612,11 +612,18 @@ class TestFieldDeserialization:
     @pytest.mark.parametrize(
         "mock_fromtimestamp", [MockDateTimeOSError, MockDateTimeOverflowError]
     )
-    def test_oversized_timestamp_field_deserialization(self, fmt, mock_fromtimestamp):
+    def test_overflow_timestamp_datetime_field_deserialization(
+        self, fmt, mock_fromtimestamp
+    ):
         with patch("datetime.datetime", mock_fromtimestamp):
             field = fields.DateTime(format=fmt)
             with pytest.raises(ValidationError, match="Not a valid datetime."):
                 field.deserialize(99999999999999999)
+
+    def test_overflow_rfc_datetime_field_deserialization(self):
+        field = fields.DateTime(format="rfc")
+        with pytest.raises(ValidationError, match="Not a valid datetime."):
+            field.deserialize("1 Jan 2020 11111111111111:00:00")
 
     @pytest.mark.parametrize(
         ("fmt", "timezone", "value", "expected"),
