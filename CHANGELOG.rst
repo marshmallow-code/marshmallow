@@ -1,6 +1,17 @@
 Changelog
 =========
 
+
+4.5.0 (unreleased)
+------------------
+
+Features:
+
+- Improve handling of booleans and oversized values in
+  `TimeDelta <marshmallow.fields.TimeDelta>` (:pr:`3084`).
+- Reject `equal` argument combined with a 0 `min` or `max` in `Length`
+  validator (:pr:`3140`).
+
 4.4.0 (2026-11-03)
 ------------------
 
@@ -14,8 +25,6 @@ Bug fixes:
   (not `ValueError`) for NaN in `TimeDelta <marshmallow.fields.TimeDelta>`
   (:pr:`3004`).
   Thanks :user:`vidigoat` for the PR.
-- Improve handling of booleans and oversized values in
-  `TimeDelta <marshmallow.fields.TimeDelta>` (:pr:`3084`).
 - Fix `Pluck` handling of empty data_key (:pr:`3082`).
 
 Other changes:
