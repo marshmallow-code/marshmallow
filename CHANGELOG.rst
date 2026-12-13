@@ -12,6 +12,12 @@ Features:
 - Reject `equal` argument combined with a 0 `min` or `max` in `Length`
   validator (:pr:`3140`).
 
+Other changes:
+
+- Speed up `String <marshmallow.fields.String>` serialization and
+  deserialization of `str` values (:pr:`3112`).
+  Thanks :user:`g4lb` for the PR.
+
 4.4.0 (2026-11-03)
 ------------------
 
