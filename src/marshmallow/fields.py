@@ -574,7 +574,17 @@ class Nested(Field):
                         original = self._schema.only
                     else:  # only=None -> all fields
                         original = self._schema.fields.keys()
-                    self._schema.only = set_class(self.only) & set_class(original)
+                    # Dotted names (e.g. "b.a2") select options of a nested field, so
+                    # match them on their top-level name and apply them below.
+                    self._schema.only = set_class(
+                        name for name in self.only if name.split(".", 1)[0] in original
+                    )
+                    # The copy shares declared fields with the original instance, so copy
+                    # them before applying nested options to avoid changing the instance.
+                    self._schema.declared_fields = copy.deepcopy(
+                        self._schema.declared_fields
+                    )
+                    self._schema._normalize_nested_options()
                 if self.exclude:
                     original = self._schema.exclude
                     self._schema.exclude = set_class(self.exclude) | set_class(original)

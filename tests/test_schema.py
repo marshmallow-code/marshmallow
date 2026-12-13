@@ -1073,6 +1073,27 @@ def test_nested_instance_only():
     assert schema.dump(full_album) == album
 
 
+def test_nested_instance_dotted_only_applies_to_nested_field():
+    class ArtistSchema(Schema):
+        first = fields.Str()
+        last = fields.Str()
+
+    class AlbumSchema(Schema):
+        title = fields.Str()
+        artist = fields.Nested(lambda: ArtistSchema())
+
+    class ReleaseSchema(Schema):
+        album = fields.Nested(lambda: AlbumSchema(), only=("artist.last",))
+
+    release = {
+        "album": {
+            "title": "Hunky Dory",
+            "artist": {"first": "David", "last": "Bowie"},
+        }
+    }
+    assert ReleaseSchema().dump(release) == {"album": {"artist": {"last": "Bowie"}}}
+
+
 def test_nested_instance_exclude():
     class ArtistSchema(Schema):
         first = fields.Str()
