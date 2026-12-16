@@ -947,20 +947,30 @@ class Schema(metaclass=SchemaMeta):
         """Apply then flatten nested schema options.
         This method is private API.
         """
+        invalid_fields = self.set_class()
         if self.only is not None:
             # Apply the only option to nested fields.
-            self.__apply_nested_option("only", self.only, "intersection")
+            invalid_fields |= self.__apply_nested_option(
+                "only", self.only, "intersection"
+            )
             # Remove the child field names from the only option.
             self.only = self.set_class([field.split(".", 1)[0] for field in self.only])
         if self.exclude:
             # Apply the exclude option to nested fields.
-            self.__apply_nested_option("exclude", self.exclude, "union")
+            invalid_fields |= self.__apply_nested_option(
+                "exclude", self.exclude, "union"
+            )
             # Remove the parent field names from the exclude option.
             self.exclude = self.set_class(
                 [field for field in self.exclude if "." not in field]
             )
+        if invalid_fields:
+            message = f"Invalid fields for {self}: {invalid_fields}."
+            raise ValueError(message)
 
-    def __apply_nested_option(self, option_name, field_names, set_operation) -> None:
+    def __apply_nested_option(
+        self, option_name, field_names, set_operation
+    ) -> typing.MutableSet[typing.Any]:
         """Apply nested options to nested fields"""
         # Split nested field names on the first dot.
         nested_fields = [name.split(".", 1) for name in field_names if "." in name]
@@ -969,15 +979,26 @@ class Schema(metaclass=SchemaMeta):
         for parent, nested_names in nested_fields:
             nested_options[parent].append(nested_names)
         # Apply the nested field options.
+        invalid_fields = self.set_class()
+        available_fields = self.opts.fields or self.declared_fields
         for key, options in iter(nested_options.items()):
+            field_obj = self.declared_fields.get(key)
+            if (
+                field_obj is None
+                or key not in available_fields
+                or not hasattr(field_obj, option_name)
+            ):
+                invalid_fields |= self.set_class(f"{key}.{opt}" for opt in options)
+                continue
             new_options = self.set_class(options)
-            original_options = getattr(self.declared_fields[key], option_name, ())
+            original_options = getattr(field_obj, option_name, ())
             if original_options:
                 if set_operation == "union":
                     new_options |= self.set_class(original_options)
                 if set_operation == "intersection":
                     new_options &= self.set_class(original_options)
-            setattr(self.declared_fields[key], option_name, new_options)
+            setattr(field_obj, option_name, new_options)
+        return invalid_fields
 
     def _init_fields(self) -> None:
         """Update self.fields, self.load_fields, and self.dump_fields based on schema options.

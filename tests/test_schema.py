@@ -1502,6 +1502,21 @@ def test_exclude_invalid_attribute():
         MySchema(exclude=("bar",))
 
 
+@pytest.mark.parametrize("param", ("only", "exclude"))
+@pytest.mark.parametrize(
+    "field_path",
+    ("foo.a", "foo.a.b", "items.a", "mapping.a", "missing.a"),
+)
+def test_only_and_exclude_invalid_nested_field(param, field_path):
+    class MySchema(Schema):
+        foo = fields.Str()
+        items = fields.List(fields.Str())
+        mapping = fields.Dict(keys=fields.Str(), values=fields.Str())
+
+    with pytest.raises(ValueError, match=f"Invalid fields for .*'{field_path}'"):
+        MySchema(**{param: (field_path,)})  # type: ignore[arg-type]
+
+
 def test_only_bounded_by_fields():
     class MySchema(Schema):
         class Meta:
