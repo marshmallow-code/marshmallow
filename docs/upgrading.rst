@@ -308,6 +308,19 @@ of using the standard library implementations.
     email.utils.parsedate_to_datetime("Sun, 10 Nov 2013 01:23:45 -0000")
     email.utils.format_datetime(dt.datetime(2013, 11, 10, 1, 23, 45))
 
+Temporal and ``Enum`` fields accept internal value types on deserialization
+***************************************************************************
+
+`DateTime <marshmallow.fields.DateTime>`, `Date <marshmallow.fields.Date>`,
+`Time <marshmallow.fields.Time>`, `TimeDelta <marshmallow.fields.TimeDelta>`,
+and `Enum <marshmallow.fields.Enum>` accept their internal Python types when
+deserializing and return those instances unchanged.
+
+Because `datetime.datetime` subclasses `datetime.date`, passing a
+`datetime.datetime` instance to `Date <marshmallow.fields.Date>` returns it
+unchanged with its time component preserved. Convert `datetime.datetime` inputs
+with ``.date()`` before deserializing when you require a plain `datetime.date`.
+
 Upgrading to 3.26
 +++++++++++++++++
 
