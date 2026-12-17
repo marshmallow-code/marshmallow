@@ -6,6 +6,7 @@ import re
 import typing
 from abc import ABC, abstractmethod
 from operator import attrgetter
+from urllib.parse import urlsplit
 
 from marshmallow.exceptions import ValidationError
 
@@ -240,6 +241,26 @@ class URL(Validator):
 
         if not matched:
             raise ValidationError(message)
+
+        if scheme is not None:
+            # The regex only checks the shape of the host and port. Reject
+            # values it cannot express, such as a port above 65535, an
+            # IPv4 octet above 255, or a final domain label that starts
+            # or ends with a hyphen.
+            try:
+                parts = urlsplit(value)
+                # Accessing .port raises ValueError for an out-of-range port.
+                _ = parts.port
+            except ValueError:
+                raise ValidationError(message) from None
+            hostname = parts.hostname
+            if hostname:
+                labels = hostname.rstrip(".").split(".")
+                if len(labels) == 4 and all(label.isdigit() for label in labels):
+                    if any(int(label) > 255 for label in labels):
+                        raise ValidationError(message)
+                elif labels[-1].startswith("-") or labels[-1].endswith("-"):
+                    raise ValidationError(message)
 
         return value
 
