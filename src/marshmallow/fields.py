@@ -1279,7 +1279,10 @@ class _TemporalField(Field[_D], metaclass=abc.ABCMeta):
 
     def _deserialize(self, value, attr, data, **kwargs) -> _D:
         internal_type: type[_D] = getattr(dt, self.OBJ_TYPE)
-        if isinstance(value, internal_type):
+        # datetime.datetime is a subclass of datetime.date, so Date must reject it
+        if isinstance(value, internal_type) and not (
+            internal_type is dt.date and isinstance(value, dt.datetime)
+        ):
             return value
         data_format = self.format or self.DEFAULT_FORMAT
         func = self.DESERIALIZATION_FUNCS.get(data_format)
