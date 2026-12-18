@@ -362,17 +362,31 @@ class Range(Validator):
         return (self.error or message).format(input=value, min=self.min, max=self.max)
 
     def __call__(self, value: _T) -> _T:
-        if self.min is not None and (
-            value < self.min if self.min_inclusive else value <= self.min
-        ):
-            message = self.message_min if self.max is None else self.message_all
-            raise ValidationError(self._format_error(value, message))
+        # The comparisons are phrased as "not within bound" rather than
+        # "outside bound" so that NaN, which compares False against
+        # everything, is rejected instead of slipping through. Comparing
+        # a Decimal NaN raises InvalidOperation (an ArithmeticError)
+        # instead of returning False, so that is treated the same way.
+        try:
+            if self.min is not None and not (
+                value >= self.min if self.min_inclusive else value > self.min
+            ):
+                message = self.message_min if self.max is None else self.message_all
+                raise ValidationError(self._format_error(value, message))
 
-        if self.max is not None and (
-            value > self.max if self.max_inclusive else value >= self.max
-        ):
-            message = self.message_max if self.min is None else self.message_all
-            raise ValidationError(self._format_error(value, message))
+            if self.max is not None and not (
+                value <= self.max if self.max_inclusive else value < self.max
+            ):
+                message = self.message_max if self.min is None else self.message_all
+                raise ValidationError(self._format_error(value, message))
+        except ArithmeticError:
+            if self.min is not None and self.max is not None:
+                message = self.message_all
+            elif self.min is not None:
+                message = self.message_min
+            else:
+                message = self.message_max
+            raise ValidationError(self._format_error(value, message)) from None
 
         return value
 
