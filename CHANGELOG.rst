@@ -11,6 +11,8 @@ Features:
   `TimeDelta <marshmallow.fields.TimeDelta>` (:pr:`3084`).
 - Reject `equal` argument combined with a 0 `min` or `max` in `Length`
   validator (:pr:`3140`).
+- Catch overflow inputs in `_TemporalField` (timestamp and RFC formats)
+  (:pr:`3141`).
 
 4.4.0 (2026-11-03)
 ------------------
