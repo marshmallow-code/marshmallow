@@ -896,11 +896,15 @@ class String(Field[str]):
     def _serialize(self, value, attr, obj, **kwargs) -> str | None:
         if value is None:
             return None
+        if type(value) is str:
+            return value
         return utils.ensure_text_type(value)
 
     def _deserialize(self, value, attr, data, **kwargs) -> str:
         if not isinstance(value, (str, bytes)):
             raise self.make_error("invalid")
+        if type(value) is str:
+            return value
         try:
             return utils.ensure_text_type(value)
         except UnicodeDecodeError as error:
