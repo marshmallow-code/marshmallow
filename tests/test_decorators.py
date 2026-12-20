@@ -1,3 +1,5 @@
+from collections import deque
+
 import pytest
 
 from marshmallow import (
@@ -637,6 +639,61 @@ class TestValidatesSchemaDecorator:
         result = schema.load({"items": [{"n": 1}, {"n": 2}]}, many=True)
         assert result == [{"n": 1}, {"n": 2}]
         assert seen == [1, 2]
+
+    @staticmethod
+    def _unwrapping_schema(originals):
+        class MySchema(Schema):
+            n = fields.Int()
+
+            @pre_load(pass_collection=True)
+            def unwrap(self, data, many, **kwargs):
+                return list(data["items"]) if isinstance(data, dict) else list(data)
+
+            @validates_schema(pass_original=True)
+            def check(self, data, original, **kwargs):
+                originals.append(original)
+
+        return MySchema()
+
+    def test_pass_original_many_after_pre_load_equal_length_envelope(self):
+        originals = []
+        schema = self._unwrapping_schema(originals)
+        result = schema.load({"items": [{"n": 1}, {"n": 2}], "count": 2}, many=True)
+        assert result == [{"n": 1}, {"n": 2}]
+        assert originals == [None, None]
+
+    def test_pass_original_many_after_pre_load_unequal_length_envelope(self):
+        originals = []
+        schema = self._unwrapping_schema(originals)
+        result = schema.load({"items": [{"n": 1}, {"n": 2}]}, many=True)
+        assert result == [{"n": 1}, {"n": 2}]
+        assert originals == [None, None]
+
+    def test_pass_original_many_list_input_is_paired_with_items(self):
+        originals = []
+        schema = self._unwrapping_schema(originals)
+        schema.load([{"n": "1"}, {"n": "2"}], many=True)
+        assert originals == [{"n": "1"}, {"n": "2"}]
+
+    def test_pass_original_many_iterator_input(self):
+        originals = []
+        schema = self._unwrapping_schema(originals)
+        result = schema.load(iter([{"n": 1}, {"n": 2}]), many=True)
+        assert result == [{"n": 1}, {"n": 2}]
+        assert originals == [None, None]
+
+    def test_pass_original_many_deque_input_without_pre_load(self):
+        originals = []
+
+        class MySchema(Schema):
+            n = fields.Int()
+
+            @validates_schema(pass_original=True)
+            def check(self, data, original, **kwargs):
+                originals.append(original)
+
+        MySchema().load(deque([{"n": "1"}, {"n": "2"}]), many=True)
+        assert originals == [{"n": "1"}, {"n": "2"}]
 
     def test_allow_reporting_field_errors_in_schema_validator(self):
         class NestedSchema(Schema):

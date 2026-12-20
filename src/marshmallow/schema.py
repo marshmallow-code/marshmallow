@@ -1193,8 +1193,13 @@ class Schema(metaclass=SchemaMeta):
 
             if many and not pass_collection:
                 # A pre_load hook may reshape the input (e.g. unwrap an envelope),
-                # so original_data is only paired with data when the lengths agree.
-                if pass_original and len(original_data) == len(data):
+                # so original_data is only paired with data when it is a
+                # sequence of the same length.
+                if (
+                    pass_original
+                    and is_sequence_but_not_string(original_data)
+                    and len(original_data) == len(data)
+                ):
                     originals = original_data
                 else:
                     originals = [None] * len(data)
