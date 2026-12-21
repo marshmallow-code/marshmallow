@@ -523,8 +523,12 @@ class Schema(metaclass=SchemaMeta):
         except ValidationError as error:
             error_store.store_error(error.messages, field_name, index=index)
             # When a Nested field fails validation, the marshalled data is stored
-            # on the ValidationError's valid_data attribute
-            return error.valid_data or missing
+            # on the ValidationError's valid_data attribute. Empty collections
+            # are valid partial data, so only fall back to `missing` when no
+            # valid_data was provided at all.
+            if error.valid_data is None:
+                return missing
+            return error.valid_data
         return value
 
     def _serialize(self, obj: typing.Any, *, many: bool = False):

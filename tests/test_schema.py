@@ -98,6 +98,20 @@ def test_load_validation_error_stores_input_data_and_valid_data():
     assert "always_invalid" not in err.valid_data
 
 
+def test_load_valid_data_keeps_empty_collection_from_failed_field():
+    class MySchema(Schema):
+        items = fields.List(fields.Int())
+        nested = fields.Nested({"x": fields.Int()})
+
+    with pytest.raises(ValidationError) as excinfo:
+        MySchema().load({"items": ["a", "b"]})
+    assert excinfo.value.valid_data == {"items": []}
+
+    with pytest.raises(ValidationError) as excinfo:
+        MySchema().load({"nested": {"x": "bad"}})
+    assert excinfo.value.valid_data == {"nested": {}}
+
+
 def test_load_resets_error_fields():
     class MySchema(Schema):
         email = fields.Email()
