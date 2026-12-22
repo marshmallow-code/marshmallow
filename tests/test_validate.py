@@ -198,6 +198,45 @@ def test_url_dont_require_tld_invalid(invalid_url):
         validator(invalid_url)
 
 
+@pytest.mark.parametrize(
+    "invalid_url",
+    [
+        "http://test-url",
+        "http://test-url:8001",
+        "http://example",
+        "https://user:pass@intranet/path",
+    ],
+)
+def test_url_require_tld_error_message(invalid_url):
+    validator = validate.URL()
+    with pytest.raises(
+        ValidationError,
+        match="Hostname must be a fully qualified domain name",
+    ):
+        validator(invalid_url)
+
+
+@pytest.mark.parametrize(
+    "invalid_url",
+    [
+        "derp",
+        "http://.example.org",
+        "http:///foo/bar",
+    ],
+)
+def test_url_other_errors_keep_generic_message(invalid_url):
+    validator = validate.URL()
+    with pytest.raises(ValidationError) as excinfo:
+        validator(invalid_url)
+    assert excinfo.value.messages == ["Not a valid URL."]
+
+
+def test_url_require_tld_custom_message():
+    validator = validate.URL(error="{input} ain't an URL")
+    with pytest.raises(ValidationError, match="http://test-url ain't an URL"):
+        validator("http://test-url")
+
+
 def test_url_custom_scheme():
     validator = validate.URL()
     # By default, ws not allowed

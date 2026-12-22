@@ -234,11 +234,24 @@ class URL(Validator):
         # Hostname is optional for file URLS. If absent it means `localhost`.
         # Fill it in for the validation if needed
         if scheme == "file" and value.lower().startswith("file:///"):
-            matched = regex.search("file://localhost/" + value[8:])
+            value_to_match = "file://localhost/" + value[8:]
         else:
-            matched = regex.search(value)
+            value_to_match = value
 
-        if not matched:
+        if not regex.search(value_to_match):
+            # If the URL only fails because the hostname has no TLD, say so.
+            # A custom error message is left alone.
+            if self.require_tld and self.error == self.default_message:
+                regex_without_tld = self._regex(
+                    relative=self.relative,
+                    absolute=self.absolute,
+                    require_tld=False,
+                )
+                if regex_without_tld.search(value_to_match):
+                    raise ValidationError(
+                        "Not a valid URL. "
+                        "Hostname must be a fully qualified domain name."
+                    )
             raise ValidationError(message)
 
         return value

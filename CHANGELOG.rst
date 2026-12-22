@@ -13,6 +13,9 @@ Features:
   validator (:pr:`3140`).
 - Catch overflow inputs in `_TemporalField` (timestamp and RFC formats)
   (:pr:`3141`).
+- ``URL`` validator and ``Url`` field now say the hostname must be a fully
+  qualified domain name when a URL only fails the ``require_tld`` check
+  (:issue:`2243`).
 
 4.4.0 (2026-11-03)
 ------------------
