@@ -1,6 +1,7 @@
 """Tests for marshmallow.validate"""
 
 import re
+from decimal import Decimal
 
 import pytest
 
@@ -448,6 +449,22 @@ def test_range_max():
         validate.Range(1, 2, min_inclusive=True, max_inclusive=False, error=None)(2)
     with pytest.raises(ValidationError, match="greater than 2"):
         validate.Range(2, 2, min_inclusive=False, max_inclusive=True, error=None)(2)
+
+
+@pytest.mark.parametrize("value", [float("nan"), Decimal("NaN"), Decimal("sNaN")])
+def test_range_nan(value):
+    # NaN is not within any bounded range: every comparison with it is
+    # False, so it must not slip past the bound checks.
+    with pytest.raises(ValidationError, match="Must be greater than or equal to 0"):
+        validate.Range(min=0)(value)
+    with pytest.raises(ValidationError, match="Must be less than or equal to 10"):
+        validate.Range(max=10)(value)
+    with pytest.raises(ValidationError, match="Must be greater than 0"):
+        validate.Range(min=0, min_inclusive=False)(value)
+    with pytest.raises(ValidationError, match="Must be less than 10"):
+        validate.Range(max=10, max_inclusive=False)(value)
+    # Without bounds there is nothing to check.
+    assert validate.Range()(value) is value
 
 
 def test_range_custom_message():

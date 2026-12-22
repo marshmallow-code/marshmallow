@@ -14,6 +14,12 @@ Features:
 - Catch overflow inputs in `_TemporalField` (timestamp and RFC formats)
   (:pr:`3141`).
 
+Bug fixes:
+
+- `Range <marshmallow.validate.Range>` validator rejects NaN values
+  when a bound is set, instead of letting float NaN pass every bound
+  check and raising `decimal.InvalidOperation` for `Decimal` NaN.
+
 4.4.0 (2026-11-03)
 ------------------
 

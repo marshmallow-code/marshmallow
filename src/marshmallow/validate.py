@@ -362,6 +362,25 @@ class Range(Validator):
         return (self.error or message).format(input=value, min=self.min, max=self.max)
 
     def __call__(self, value: _T) -> _T:
+        # NaN is not within any bounded range. It needs an explicit check:
+        # float comparisons with NaN are all False, so it would slip past
+        # the bound checks below, and Decimal ordering comparisons with
+        # NaN raise InvalidOperation instead of returning a bool.
+        try:
+            is_nan = value != value  # noqa: PLR0124
+        except ArithmeticError:
+            # Decimal signaling NaN raises on any comparison.
+            is_nan = True
+
+        if (self.min is not None or self.max is not None) and is_nan:
+            if self.min is not None and self.max is not None:
+                message = self.message_all
+            elif self.min is not None:
+                message = self.message_min
+            else:
+                message = self.message_max
+            raise ValidationError(self._format_error(value, message))
+
         if self.min is not None and (
             value < self.min if self.min_inclusive else value <= self.min
         ):
