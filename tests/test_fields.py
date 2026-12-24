@@ -364,6 +364,26 @@ class TestPluckFiekd:
         assert schema.load(serialized) == deserialized
         assert schema.dump(deserialized) == serialized
 
+    def test_pluck_respects_schema_instance_many(self):
+        """Pluck honours many=True set on a Schema instance (gh-3158).
+
+        When the ``nested`` argument is a Schema instance created with
+        ``many=True``, ``Pluck`` must not silently override it with its
+        default ``many=False``.
+        """
+
+        class ChildSchema(Schema):
+            value = fields.Integer()
+
+        class ParentSchema(Schema):
+            child = fields.Pluck(ChildSchema(many=True), "value")
+
+        schema = ParentSchema()
+        serialized = {"child": [2, 3]}
+        deserialized = {"child": [{"value": 2}, {"value": 3}]}
+        assert schema.load(serialized) == deserialized
+        assert schema.dump(deserialized) == serialized
+
 
 class TestListNested:
     @pytest.mark.parametrize("param", ("only", "exclude", "dump_only", "load_only"))

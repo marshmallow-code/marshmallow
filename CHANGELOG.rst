@@ -5,6 +5,12 @@ Changelog
 4.5.0 (unreleased)
 ------------------
 
+Bug fixes:
+
+- :class:`Pluck <marshmallow.fields.Pluck>` now respects ``many=True`` when
+  the ``nested`` argument is a Schema *instance* created with ``many=True``
+  (:issue:`3158`).
+
 Features:
 
 - Improve handling of booleans and oversized values in
