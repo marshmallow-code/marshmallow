@@ -2040,6 +2040,25 @@ class TestPluckSchema:
         for i, name in enumerate(data["collaborators"]):
             assert name == blog.collaborators[i].name
 
+    def test_pluck_missing_attribute(self):
+        class UserSchema(Schema):
+            name = fields.String()
+            age = fields.Int()
+
+        class FlatBlogSchema(Schema):
+            user = fields.Pluck(UserSchema, "name")
+            collaborators = fields.Pluck(UserSchema, "name", many=True)
+
+        data = {
+            "user": {"age": 123},
+            "collaborators": [{"age": 456}, None],
+        }
+
+        assert FlatBlogSchema().dump(data) == {
+            "user": None,
+            "collaborators": [None, None],
+        }
+
     # Regression test for https://github.com/marshmallow-code/marshmallow/issues/800
     def test_pluck_with_data_key(self, blog):
         class UserSchema(Schema):
