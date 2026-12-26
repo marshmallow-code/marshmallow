@@ -784,6 +784,18 @@ def test_oneof():
         validate.OneOf("123")(1)
 
 
+def test_choice_validators_with_iterators():
+    oneof = validate.OneOf(iter([1, 2]), iter(["one", "two"]))
+    assert oneof(2) == 2
+    assert oneof(1) == 1
+    assert list(oneof.options()) == [("1", "one"), ("2", "two")]
+
+    noneof = validate.NoneOf(iter([1, 2]), error="Excluded: {values}")
+    for value in (2, 1):
+        with pytest.raises(ValidationError, match="Excluded: 1, 2"):
+            noneof(value)
+
+
 def test_oneof_options():
     oneof = validate.OneOf([1, 2, 3], ["one", "two", "three"])
     expected = [("1", "one"), ("2", "two"), ("3", "three")]
