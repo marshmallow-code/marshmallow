@@ -450,6 +450,21 @@ def test_range_max():
         validate.Range(2, 2, min_inclusive=False, max_inclusive=True, error=None)(2)
 
 
+def test_range_uncomparable():
+    with pytest.raises(ValidationError, match="Must be greater than or equal to 1."):
+        validate.Range(min=1)("abc")
+    with pytest.raises(ValidationError, match="Must be greater than or equal to 1."):
+        validate.Range(min=1)(None)
+    with pytest.raises(ValidationError, match="Must be less than or equal to 5."):
+        validate.Range(max=5)("abc")
+    with pytest.raises(
+        ValidationError, match="Must be greater than or equal to 1 and less than or equal to 5."
+    ):
+        validate.Range(min=1, max=5)("abc")
+    with pytest.raises(ValidationError, match="custom error"):
+        validate.Range(min=1, error="custom error")("abc")
+
+
 def test_range_custom_message():
     v = validate.Range(2, 3, error="{input} is not between {min} and {max}")
     with pytest.raises(ValidationError, match="1 is not between 2 and 3"):
@@ -546,6 +561,21 @@ def test_length_equal():
         validate.Length(0, None, equal=3)("foo")
     with pytest.raises(ValueError, match=error_message):
         validate.Length(None, 0, equal=3)("foo")
+
+
+def test_length_unsized():
+    with pytest.raises(ValidationError, match="Shorter than minimum length 1."):
+        validate.Length(min=1)(5)
+    with pytest.raises(ValidationError, match="Longer than maximum length 5."):
+        validate.Length(max=5)(5)
+    with pytest.raises(ValidationError, match="Length must be between 1 and 5."):
+        validate.Length(min=1, max=5)(None)
+    with pytest.raises(ValidationError, match="Length must be 3."):
+        validate.Length(equal=3)(5)
+    with pytest.raises(ValidationError, match="Invalid input type."):
+        validate.Length()(5)
+    with pytest.raises(ValidationError, match="custom error"):
+        validate.Length(min=1, error="custom error")(5)
 
 
 def test_length_custom_message():
