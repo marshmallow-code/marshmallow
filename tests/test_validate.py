@@ -458,7 +458,8 @@ def test_range_uncomparable():
     with pytest.raises(ValidationError, match="Must be less than or equal to 5."):
         validate.Range(max=5)("abc")
     with pytest.raises(
-        ValidationError, match="Must be greater than or equal to 1 and less than or equal to 5."
+        ValidationError,
+        match="Must be greater than or equal to 1 and less than or equal to 5.",
     ):
         validate.Range(min=1, max=5)("abc")
     with pytest.raises(ValidationError, match="custom error"):
