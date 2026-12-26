@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import typing
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
 from operator import attrgetter
 
 from marshmallow.exceptions import ValidationError
@@ -566,7 +567,7 @@ class NoneOf(Validator):
     default_message = "Invalid input."
 
     def __init__(self, iterable: typing.Iterable, *, error: str | None = None):
-        self.iterable = iterable
+        self.iterable = tuple(iterable) if isinstance(iterable, Iterator) else iterable
         self.values_text = ", ".join(str(each) for each in self.iterable)
         self.error: str = error or self.default_message
 
@@ -604,9 +605,14 @@ class OneOf(Validator):
         *,
         error: str | None = None,
     ):
-        self.choices = choices
+        self.choices = tuple(choices) if isinstance(choices, Iterator) else choices
         self.choices_text = ", ".join(str(choice) for choice in self.choices)
-        self.labels = labels if labels is not None else []
+        if labels is None:
+            self.labels: typing.Iterable[str] = []
+        elif isinstance(labels, Iterator):
+            self.labels = tuple(labels)
+        else:
+            self.labels = labels
         self.labels_text = ", ".join(str(label) for label in self.labels)
         self.error: str = error or self.default_message
 

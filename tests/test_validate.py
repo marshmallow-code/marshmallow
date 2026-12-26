@@ -761,6 +761,15 @@ def test_noneof_repr():
     ) == "<NoneOf(iterable=[1, 2, 3], error={!r})>".format("foo")
 
 
+def test_noneof_iterator():
+    blocked = validate.NoneOf(iter([1, 2]))
+    assert blocked(3) == 3
+    with pytest.raises(ValidationError):
+        blocked(2)
+    with pytest.raises(ValidationError):
+        blocked(1)
+
+
 def test_oneof():
     assert validate.OneOf([1, 2, 3])(2) == 2
     assert validate.OneOf("abc")("b") == "b"
@@ -847,6 +856,15 @@ def test_oneof_repr():
     ) == "<OneOf(choices=[1, 2, 3], labels={!r}, error={!r})>".format(
         ["a", "b", "c"], "foo"
     )
+
+
+def test_oneof_iterator():
+    allowed = validate.OneOf(iter([1, 2]), labels=iter(["one", "two"]))
+    assert allowed(2) == 2
+    assert allowed(1) == 1
+    with pytest.raises(ValidationError, match="Must be one of: 1, 2."):
+        allowed(3)
+    assert list(allowed.options()) == [("1", "one"), ("2", "two")]
 
 
 def test_containsonly_in_list():
