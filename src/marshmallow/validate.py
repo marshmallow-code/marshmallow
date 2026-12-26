@@ -566,6 +566,8 @@ class NoneOf(Validator):
     default_message = "Invalid input."
 
     def __init__(self, iterable: typing.Iterable, *, error: str | None = None):
+        if isinstance(iterable, typing.Iterator):
+            iterable = tuple(iterable)
         self.iterable = iterable
         self.values_text = ", ".join(str(each) for each in self.iterable)
         self.error: str = error or self.default_message
@@ -604,9 +606,16 @@ class OneOf(Validator):
         *,
         error: str | None = None,
     ):
+        if isinstance(choices, typing.Iterator):
+            choices = tuple(choices)
         self.choices = choices
         self.choices_text = ", ".join(str(choice) for choice in self.choices)
-        self.labels = labels if labels is not None else []
+        if labels is not None:
+            if isinstance(labels, typing.Iterator):
+                labels = tuple(labels)
+            self.labels: typing.Iterable[str] = labels
+        else:
+            self.labels = []
         self.labels_text = ", ".join(str(label) for label in self.labels)
         self.error: str = error or self.default_message
 

@@ -849,6 +849,22 @@ def test_oneof_repr():
     )
 
 
+def test_choice_validators_with_iterators():
+    blocked = validate.NoneOf(iter([1, 2]))
+    with pytest.raises(ValidationError):
+        blocked(1)
+    with pytest.raises(ValidationError):
+        blocked(2)
+    assert blocked(3) == 3
+
+    allowed = validate.OneOf(iter([1, 2]), labels=iter(["one", "two"]))
+    assert allowed(1) == 1
+    assert allowed(2) == 2
+    with pytest.raises(ValidationError, match="1, 2"):
+        allowed(3)
+    assert list(allowed.options()) == [("1", "one"), ("2", "two")]
+
+
 def test_containsonly_in_list():
     assert validate.ContainsOnly([])([]) == []
     assert validate.ContainsOnly([1, 2, 3])([1]) == [1]
