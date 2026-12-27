@@ -362,17 +362,38 @@ class Range(Validator):
         return (self.error or message).format(input=value, min=self.min, max=self.max)
 
     def __call__(self, value: _T) -> _T:
-        if self.min is not None and (
-            value < self.min if self.min_inclusive else value <= self.min
-        ):
-            message = self.message_min if self.max is None else self.message_all
+        # NaN is not within any range: float NaN comparisons are all
+        # False (so it would pass), and Decimal NaN comparisons raise
+        # decimal.InvalidOperation instead of ValidationError.
+        try:
+            is_nan = value != value
+        except ArithmeticError:
+            is_nan = True
+        if is_nan and (self.min is not None or self.max is not None):
+            if self.min is None:
+                message = self.message_max
+            elif self.max is None:
+                message = self.message_min
+            else:
+                message = self.message_all
             raise ValidationError(self._format_error(value, message))
 
-        if self.max is not None and (
-            value > self.max if self.max_inclusive else value >= self.max
-        ):
-            message = self.message_max if self.min is None else self.message_all
-            raise ValidationError(self._format_error(value, message))
+        try:
+            if self.min is not None and (
+                value < self.min if self.min_inclusive else value <= self.min
+            ):
+                message = self.message_min if self.max is None else self.message_all
+                raise ValidationError(self._format_error(value, message))
+
+            if self.max is not None and (
+                value > self.max if self.max_inclusive else value >= self.max
+            ):
+                message = self.message_max if self.min is None else self.message_all
+                raise ValidationError(self._format_error(value, message))
+        except ArithmeticError as error:
+            # e.g. a Decimal bound/value combination that cannot be compared
+            message = self.message_all
+            raise ValidationError(self._format_error(value, message)) from error
 
         return value
 
