@@ -43,6 +43,10 @@ if typing.TYPE_CHECKING:
     from marshmallow.fields import Field
 
 
+# Sentinel used to mark an item that failed during item-level load processing.
+_INVALID_ITEM = object()
+
+
 def _get_fields(attrs) -> list[tuple[str, Field]]:
     """Get fields from a class
 
@@ -627,13 +631,17 @@ class Schema(metaclass=SchemaMeta):
                 ret_l = []
             else:
                 ret_l = [
-                    self._deserialize(
-                        d,
-                        error_store=error_store,
-                        many=False,
-                        partial=partial,
-                        unknown=unknown,
-                        index=idx,
+                    (
+                        _INVALID_ITEM
+                        if d is _INVALID_ITEM
+                        else self._deserialize(
+                            d,
+                            error_store=error_store,
+                            many=False,
+                            partial=partial,
+                            unknown=unknown,
+                            index=idx,
+                        )
                     )
                     for idx, d in enumerate(data)
                 ]
@@ -880,6 +888,7 @@ class Schema(metaclass=SchemaMeta):
                     original_data=data,
                     partial=partial,
                     unknown=unknown,
+                    error_store=error_store,
                 )
             except ValidationError as err:
                 errors = err.normalized_messages()
@@ -924,19 +933,47 @@ class Schema(metaclass=SchemaMeta):
                 )
             errors = error_store.errors
             # Run post processors
-            if not errors and postprocess and self._hooks[POST_LOAD]:
-                try:
-                    result = self._invoke_load_processors(
+            if postprocess and self._hooks[POST_LOAD]:
+                if not errors:
+                    try:
+                        result = self._invoke_load_processors(
+                            POST_LOAD,
+                            result,
+                            many=many,
+                            original_data=data,
+                            partial=partial,
+                            unknown=unknown,
+                        )
+                    except ValidationError as err:
+                        errors = err.normalized_messages()
+                elif (
+                    many
+                    and isinstance(result, list)
+                    and all(isinstance(key, int) for key in errors)
+                ):
+                    # Isolate errors to the offending items and still post-process
+                    # the items that deserialized and validated successfully.
+                    invalid_indices = set(errors)
+                    result = self._invoke_processors(
                         POST_LOAD,
-                        result,
+                        pass_collection=False,
+                        data=[
+                            _INVALID_ITEM if idx in invalid_indices else item
+                            for idx, item in enumerate(result)
+                        ],
                         many=many,
                         original_data=data,
                         partial=partial,
                         unknown=unknown,
+                        error_store=error_store,
                     )
-                except ValidationError as err:
-                    errors = err.normalized_messages()
+                    errors = error_store.errors
         if errors:
+            if many and isinstance(result, list):
+                result = [
+                    self.dict_class() if item is _INVALID_ITEM else item
+                    for item in result
+                ]
             exc = ValidationError(errors, data=data, valid_data=result)
             self.handle_error(exc, data, many=many, partial=partial)
             raise exc
@@ -1099,6 +1136,7 @@ class Schema(metaclass=SchemaMeta):
         original_data,
         partial: bool | types.StrSequenceOrSet | None,
         unknown: types.UnknownOption | None,
+        error_store: ErrorStore | None = None,
     ):
         # This has to invert the order of the dump processors, so run the pass_collection
         # processors first.
@@ -1119,6 +1157,7 @@ class Schema(metaclass=SchemaMeta):
             original_data=original_data,
             partial=partial,
             unknown=unknown,
+            error_store=error_store,
         )
 
     def _invoke_field_validators(self, *, error_store: ErrorStore, data, many: bool):
@@ -1142,6 +1181,8 @@ class Schema(metaclass=SchemaMeta):
 
                 if many:
                     for idx, item in enumerate(data):
+                        if item is _INVALID_ITEM:
+                            continue
                         try:
                             value = item[field_obj.attribute or field_name]
                         except KeyError:
@@ -1183,6 +1224,10 @@ class Schema(metaclass=SchemaMeta):
         field_errors: bool = False,
         unknown: types.UnknownOption | None,
     ):
+        if pass_collection and many and isinstance(data, list):
+            data = [
+                self.dict_class() if item is _INVALID_ITEM else item for item in data
+            ]
         for attr_name, hook_many, validator_kwargs in self._hooks[VALIDATES_SCHEMA]:
             if hook_many != pass_collection:
                 continue
@@ -1195,6 +1240,8 @@ class Schema(metaclass=SchemaMeta):
                 for idx, (item, orig) in enumerate(
                     zip(data, original_data, strict=True)
                 ):
+                    if item is _INVALID_ITEM:
+                        continue
                     self._run_validator(
                         validator,
                         item,
@@ -1226,6 +1273,7 @@ class Schema(metaclass=SchemaMeta):
         data: Mapping[str, typing.Any] | Sequence[Mapping[str, typing.Any]],
         many: bool,
         original_data=None,
+        error_store: ErrorStore | None = None,
         **kwargs,
     ):
         for attr_name, hook_many, processor_kwargs in self._hooks[tag]:
@@ -1236,13 +1284,33 @@ class Schema(metaclass=SchemaMeta):
             pass_original = processor_kwargs.get("pass_original", False)
 
             if many and not pass_collection:
+                processed_data = []
                 if pass_original:
-                    data = [
-                        processor(item, original, many=many, **kwargs)
-                        for item, original in zip_longest(data, original_data)
-                    ]
+                    items = zip_longest(data, original_data)
                 else:
-                    data = [processor(item, many=many, **kwargs) for item in data]
+                    items = ((item, None) for item in data)
+                for idx, (item, original) in enumerate(items):
+                    if item is _INVALID_ITEM:
+                        processed_data.append(_INVALID_ITEM)
+                        continue
+                    try:
+                        if pass_original:
+                            processed_item = processor(
+                                item, original, many=many, **kwargs
+                            )
+                        else:
+                            processed_item = processor(item, many=many, **kwargs)
+                    except ValidationError as err:
+                        if error_store is None:
+                            raise
+                        error_store.store_error(
+                            err.normalized_messages(),
+                            index=idx if self.opts.index_errors else None,
+                        )
+                        processed_data.append(_INVALID_ITEM)
+                    else:
+                        processed_data.append(processed_item)
+                data = processed_data
             elif pass_original:
                 data = processor(data, original_data, many=many, **kwargs)
             else:
