@@ -53,7 +53,6 @@ Contributors (chronological)
 - `@Mise <https://github.com/Mise>`_
 - Taylor Edmiston `@tedmiston <https://github.com/tedmiston>`_
 - Francisco Demartino `@franciscod <https://github.com/franciscod>`_
-- Eric Wang `@ewang <https://github.com/ewang>`_
 - Eugene Prikazchikov `@eprikazc <https://github.com/eprikazc>`_
 - Damian Heard `@DamianHeard <https://github.com/DamianHeard>`_
 - Alec Reiter `@justanr <https://github.com/justanr>`_
@@ -86,7 +85,6 @@ Contributors (chronological)
 - Vlad Frolov `@frol <https://github.com/frol>`_
 - Erling Børresen `@erlingbo <https://github.com/erlingbo>`_
 - Jérôme Lafréchoux  `@lafrech <https://github.com/lafrech>`_
-- Roy Williams `@rowillia <https://github.com/rowillia>`_
 - `@dradetsky <https://github.com/dradetsky>`_
 - Michal Kononenko `@MichalKononenko <https://github.com/MichalKononenko>`_
 - Yoichi NAKAYAMA `@yoichi <https://github.com/yoichi>`_
