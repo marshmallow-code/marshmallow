@@ -1,5 +1,6 @@
 """Tests for marshmallow.validate"""
 
+import decimal
 import re
 
 import pytest
@@ -448,6 +449,18 @@ def test_range_max():
         validate.Range(1, 2, min_inclusive=True, max_inclusive=False, error=None)(2)
     with pytest.raises(ValidationError, match="greater than 2"):
         validate.Range(2, 2, min_inclusive=False, max_inclusive=True, error=None)(2)
+
+
+@pytest.mark.parametrize(
+    "value", [float("nan"), decimal.Decimal("NaN"), decimal.Decimal("sNaN")]
+)
+@pytest.mark.parametrize(
+    "validator",
+    [validate.Range(min=0), validate.Range(max=10), validate.Range(min=0, max=10)],
+)
+def test_range_nan(value, validator):
+    with pytest.raises(ValidationError):
+        validator(value)
 
 
 def test_range_custom_message():
