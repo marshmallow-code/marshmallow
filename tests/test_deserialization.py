@@ -288,6 +288,20 @@ class TestFieldDeserialization:
         assert m7d.is_zero()
         assert m7d.is_signed()
 
+    @pytest.mark.parametrize(
+        ("field", "value"),
+        [
+            (fields.Decimal(allow_nan=True, validate=validate.Range(min=0)), "NaN"),
+            (fields.Float(allow_nan=True, validate=validate.Range(min=0)), "nan"),
+        ],
+    )
+    def test_nan_with_range_validator(self, field, value):
+        # NaN is not within any range: it must fail validation with a
+        # ValidationError instead of raising InvalidOperation or being accepted.
+        with pytest.raises(ValidationError) as excinfo:
+            field.deserialize(value)
+        assert excinfo.value.args[0] == ["Must be greater than or equal to 0."]
+
     @pytest.mark.parametrize("allow_nan", (None, False, True))
     @pytest.mark.parametrize("value", ("nan", "-nan", "inf", "-inf"))
     def test_float_field_allow_nan(self, value, allow_nan):

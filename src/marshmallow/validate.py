@@ -362,14 +362,19 @@ class Range(Validator):
         return (self.error or message).format(input=value, min=self.min, max=self.max)
 
     def __call__(self, value: _T) -> _T:
+        # NaN compares unequal to everything, including itself, so it never
+        # satisfies a bound. Check for it explicitly: float NaN would pass
+        # every bound and Decimal NaN would raise InvalidOperation.
+        is_nan = value != value  # noqa: PLR0124
+
         if self.min is not None and (
-            value < self.min if self.min_inclusive else value <= self.min
+            is_nan or (value < self.min if self.min_inclusive else value <= self.min)
         ):
             message = self.message_min if self.max is None else self.message_all
             raise ValidationError(self._format_error(value, message))
 
         if self.max is not None and (
-            value > self.max if self.max_inclusive else value >= self.max
+            is_nan or (value > self.max if self.max_inclusive else value >= self.max)
         ):
             message = self.message_max if self.min is None else self.message_all
             raise ValidationError(self._format_error(value, message))
