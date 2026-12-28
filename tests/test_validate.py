@@ -451,7 +451,9 @@ def test_range_max():
         validate.Range(2, 2, min_inclusive=False, max_inclusive=True, error=None)(2)
 
 
-@pytest.mark.parametrize("nan", [float("nan"), decimal.Decimal("NaN")])
+@pytest.mark.parametrize(
+    "nan", [float("nan"), decimal.Decimal("NaN"), decimal.Decimal("sNaN")]
+)
 def test_range_nan(nan):
     # NaN compares unequal to everything, including itself, so it is never
     # within a range, whatever the bounds or their inclusivity.

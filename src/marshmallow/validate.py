@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import decimal
 import re
 import typing
 from abc import ABC, abstractmethod
@@ -362,10 +363,15 @@ class Range(Validator):
         return (self.error or message).format(input=value, min=self.min, max=self.max)
 
     def __call__(self, value: _T) -> _T:
+        if self.min is None and self.max is None:
+            return value
+
         # NaN compares unequal to everything, including itself, so it never
         # satisfies a bound. Check for it explicitly: float NaN would pass
-        # every bound and Decimal NaN would raise InvalidOperation.
-        is_nan = value != value  # noqa: PLR0124
+        # every bound and Decimal NaN/sNaN would raise InvalidOperation.
+        is_nan = (
+            value.is_nan() if isinstance(value, decimal.Decimal) else value != value  # noqa: PLR0124
+        )
 
         if self.min is not None and (
             is_nan or (value < self.min if self.min_inclusive else value <= self.min)
