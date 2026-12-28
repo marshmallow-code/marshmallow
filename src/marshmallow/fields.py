@@ -1454,6 +1454,12 @@ class Date(_TemporalField[dt.date]):
     :param format: Either ``"iso"`` (for ISO8601) or a date format string.
         If `None`, defaults to "iso".
     :param kwargs: The same keyword arguments that :class:`Field` receives.
+
+    .. note::
+        A :class:`datetime.datetime` instance is accepted unchanged because
+        ``datetime`` is a subclass of ``date``. Its time component is preserved.
+        Convert it to a :class:`datetime.date` first if only the date component
+        should be retained.
     """
 
     #: Default error messages.

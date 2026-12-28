@@ -33,6 +33,8 @@ Other changes:
 
 - Drop support for Python 3.10.
 - Test against Python 3.15.
+- Document that `marshmallow.fields.Date` accepts `datetime.datetime` instances
+  unchanged (:issue:`3068`).
 
 4.3.1 (2026-08-08)
 ------------------
