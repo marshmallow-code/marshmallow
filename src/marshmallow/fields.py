@@ -686,7 +686,7 @@ class Pluck(Nested):
         nested: Schema | SchemaMeta | str | typing.Callable[[], Schema],
         field_name: str,
         *,
-        many: bool = False,
+        many: bool | None = None,
         unknown: types.UnknownOption | None = None,
         **kwargs: Unpack[_BaseFieldKwargs],
     ):
@@ -706,13 +706,13 @@ class Pluck(Nested):
         ret = super()._serialize(nested_obj, attr, obj, **kwargs)
         if ret is None:
             return None
-        if self.many:
+        if self.schema.many:
             return utils.pluck(ret, key=self._field_data_key)
         return ret[self._field_data_key]
 
     def _deserialize(self, value, attr, data, partial=None, **kwargs):
         self._test_collection(value)
-        if self.many:
+        if self.schema.many:
             value = [{self._field_data_key: v} for v in value]
         else:
             value = {self._field_data_key: value}
