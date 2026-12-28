@@ -86,6 +86,37 @@ wrapper around `contextvars.ContextVar` that can be used to both set and retriev
         UserSchema().dump({"name": "foo"})
         # {'name_suffixed': 'foobar'}
 
+To pass a dictionary without the experimental wrapper, define a
+`contextvars.ContextVar` at module level. Read it inside the field function
+so that the same schema instance can use different values on each call.
+
+.. code-block:: python
+
+    from contextvars import ContextVar
+
+    from marshmallow import Schema, fields
+
+    user_context = ContextVar("user_context")
+
+
+    class UserSchema(Schema):
+        name_suffixed = fields.Function(
+            lambda obj: obj["name"] + user_context.get()["suffix"]
+        )
+
+
+    schema = UserSchema()
+    token = user_context.set({"suffix": "bar"})
+    try:
+        result = schema.dump({"name": "foo"})
+        # {'name_suffixed': 'foobar'}
+    finally:
+        user_context.reset(token)
+
+Resetting the token restores the previous value even when serialization fails.
+Set the context before calling ``dump``, since ``get()`` raises `LookupError`
+when no value or default has been set.
+
 See :ref:`using_context` for more information.
 
 Implicit field creation is removed
