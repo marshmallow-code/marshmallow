@@ -372,6 +372,19 @@ def test_email_invalid(invalid_email):
         validator(invalid_email)
 
 
+def test_email_rejects_ascii_final_label_over_63_characters():
+    address = "user@example." + ("a" * 64)
+
+    with pytest.raises(ValidationError):
+        validate.Email()(address)
+
+
+def test_email_accepts_ascii_final_label_of_63_characters():
+    address = "user@example." + ("a" * 63)
+
+    assert validate.Email()(address) == address
+
+
 @pytest.mark.parametrize(
     "valid_email",
     [
