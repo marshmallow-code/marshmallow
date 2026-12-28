@@ -14,6 +14,12 @@ Features:
 - Catch overflow inputs in `_TemporalField` (timestamp and RFC formats)
   (:pr:`3141`).
 
+Bug fixes:
+
+- Run validators and pre/post-load processors of a field passed as ``by_value``
+  to `Enum <marshmallow.fields.Enum>` (:pr:`3177`).
+  Thanks :user:`savealamb` for the PR.
+
 4.4.0 (2026-11-03)
 ------------------
 
