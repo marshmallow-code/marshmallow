@@ -362,17 +362,29 @@ class Range(Validator):
         return (self.error or message).format(input=value, min=self.min, max=self.max)
 
     def __call__(self, value: _T) -> _T:
-        if self.min is not None and (
-            value < self.min if self.min_inclusive else value <= self.min
-        ):
-            message = self.message_min if self.max is None else self.message_all
-            raise ValidationError(self._format_error(value, message))
+        if self.min is not None:
+            try:
+                below_min = (
+                    value < self.min if self.min_inclusive else value <= self.min
+                )
+            except TypeError as error:
+                message = self.message_min if self.max is None else self.message_all
+                raise ValidationError(self._format_error(value, message)) from error
+            if below_min:
+                message = self.message_min if self.max is None else self.message_all
+                raise ValidationError(self._format_error(value, message))
 
-        if self.max is not None and (
-            value > self.max if self.max_inclusive else value >= self.max
-        ):
-            message = self.message_max if self.min is None else self.message_all
-            raise ValidationError(self._format_error(value, message))
+        if self.max is not None:
+            try:
+                above_max = (
+                    value > self.max if self.max_inclusive else value >= self.max
+                )
+            except TypeError as error:
+                message = self.message_max if self.min is None else self.message_all
+                raise ValidationError(self._format_error(value, message)) from error
+            if above_max:
+                message = self.message_max if self.min is None else self.message_all
+                raise ValidationError(self._format_error(value, message))
 
         return value
 
@@ -428,7 +440,21 @@ class Length(Validator):
         )
 
     def __call__(self, value: _SizedT) -> _SizedT:
-        length = len(value)
+        if self.equal is None and self.min is None and self.max is None:
+            return value
+
+        try:
+            length = len(value)
+        except TypeError as error:
+            if self.equal is not None:
+                message = self.message_equal
+            elif self.min is not None and self.max is not None:
+                message = self.message_all
+            elif self.min is not None:
+                message = self.message_min
+            else:
+                message = self.message_max
+            raise ValidationError(self._format_error(value, message)) from error
 
         if self.equal is not None:
             if length != self.equal:

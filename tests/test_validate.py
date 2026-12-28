@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from marshmallow import ValidationError, validate
+from marshmallow import Schema, ValidationError, fields, validate
 
 
 @pytest.mark.parametrize(
@@ -464,6 +464,31 @@ def test_range_custom_message():
         v(4)
 
 
+def test_range_incomparable_value():
+    with pytest.raises(ValidationError, match="Must be greater than or equal to 1"):
+        validate.Range(min=1)("abc")
+    with pytest.raises(ValidationError, match="Must be greater than or equal to 1"):
+        validate.Range(min=1)(None)
+    with pytest.raises(ValidationError, match="Must be greater than 0"):
+        validate.Range(0, min_inclusive=False)(None)
+    with pytest.raises(ValidationError, match="Must be less than or equal to 5"):
+        validate.Range(max=5)("abc")
+    with pytest.raises(
+        ValidationError,
+        match="Must be greater than or equal to 1 and less than or equal to 5",
+    ):
+        validate.Range(1, 5)("abc")
+
+
+def test_range_incomparable_value_through_schema():
+    class MySchema(Schema):
+        value = fields.Raw(validate=validate.Range(min=1))
+
+    with pytest.raises(ValidationError) as exc_info:
+        MySchema().load({"value": "abc"})
+    assert exc_info.value.messages == {"value": ["Must be greater than or equal to 1."]}
+
+
 def test_range_repr():
     assert (
         repr(
@@ -483,6 +508,23 @@ def test_range_repr():
             "foo"
         )
     )
+
+
+def test_length_unsized_value():
+    with pytest.raises(ValidationError, match="Shorter than minimum length 1"):
+        validate.Length(min=1)(5)
+    with pytest.raises(ValidationError, match="Shorter than minimum length 1"):
+        validate.Length(min=1)(None)
+    with pytest.raises(ValidationError, match="Longer than maximum length 5"):
+        validate.Length(max=5)(5)
+    with pytest.raises(ValidationError, match="Length must be between 1 and 5"):
+        validate.Length(1, 5)(5)
+    with pytest.raises(ValidationError, match="Length must be 2"):
+        validate.Length(equal=2)(5)
+
+
+def test_length_no_bounds_accepts_unsized_value():
+    assert validate.Length()(5) == 5
 
 
 def test_length_min():
