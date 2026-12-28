@@ -1984,7 +1984,7 @@ class Enum(Field[_EnumT]):
     def _deserialize(self, value, attr, data, **kwargs) -> _EnumT:
         if isinstance(value, self.enum):
             return value
-        val = self.field._deserialize(value, attr, data, **kwargs)
+        val = self.field.deserialize(value, attr, data, **kwargs)
         if self.by_value:
             try:
                 return self.enum(val)

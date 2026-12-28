@@ -1248,6 +1248,20 @@ class TestFieldDeserialization:
         field3 = fields.Enum(DateEnum, by_value=fields.Date(format="%d/%m/%Y"))
         assert field3.deserialize("29/02/2004") == DateEnum.date_1
 
+    def test_enum_by_value_field_processors(self):
+        field = fields.Enum(
+            HairColorEnum,
+            by_value=fields.String(pre_load=str.strip, post_load=str.lower),
+        )
+        assert field.deserialize(" Black Hair ") == HairColorEnum.black
+
+    def test_enum_by_value_field_validator(self):
+        field = fields.Enum(
+            HairColorEnum, by_value=fields.String(validate=validate.OneOf(["red hair"]))
+        )
+        with pytest.raises(ValidationError, match="Must be one of: red hair"):
+            field.deserialize("black hair")
+
     def test_enum_field_by_value_true_invalid_value(self):
         field = fields.Enum(HairColorEnum, by_value=True)
         with pytest.raises(
