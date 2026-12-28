@@ -743,6 +743,25 @@ def test_noneof():
         validate.NoneOf("")("")
 
 
+@pytest.mark.parametrize(
+    ("validator_cls", "valid", "invalid"),
+    [
+        (validate.OneOf, 1, 3),
+        (validate.NoneOf, 3, 1),
+        (validate.ContainsOnly, [1], [3]),
+        (validate.ContainsNoneOf, [3], [1]),
+    ],
+)
+def test_choice_validators_with_iterator(validator_cls, valid, invalid):
+    # Formatting the error message must not exhaust a one-shot iterable before
+    # the membership check, and the validator must keep working on repeated calls.
+    validator = validator_cls(iter([1, 2]))
+    assert validator(valid) == valid
+    with pytest.raises(ValidationError):
+        validator(invalid)
+    assert validator(valid) == valid
+
+
 def test_noneof_custom_message():
     with pytest.raises(ValidationError, match="<not valid>"):
         validate.NoneOf([1, 2], error="<not valid>")(1)
@@ -804,6 +823,13 @@ def test_oneof_options():
     # Empty choices with extra labels should produce no options
     oneof = validate.OneOf(choices=[], labels=["extra"])
     assert list(oneof.options()) == []
+
+
+def test_oneof_options_with_iterators():
+    oneof = validate.OneOf(iter([1, 2]), iter(["one", "two"]))
+    expected = [("1", "one"), ("2", "two")]
+    assert list(oneof.options()) == expected
+    assert list(oneof.options()) == expected
 
 
 def test_oneof_text():

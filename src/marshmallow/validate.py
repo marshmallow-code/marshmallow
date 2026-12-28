@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import typing
 from abc import ABC, abstractmethod
+from collections.abc import Collection
 from operator import attrgetter
 
 from marshmallow.exceptions import ValidationError
@@ -14,6 +15,18 @@ if typing.TYPE_CHECKING:
 
 _T = typing.TypeVar("_T")
 _UNICODE_LETTERS = "\u00a1-\uffff"
+
+
+def _reiterable(iterable: typing.Iterable[_T]) -> typing.Iterable[_T]:
+    """Return an iterable that can be iterated more than once.
+
+    One-shot iterables, such as generators, are consumed into a tuple so that
+    they yield their values both when formatting error messages and when
+    checking membership.
+    """
+    if isinstance(iterable, Collection):
+        return iterable
+    return tuple(iterable)
 
 
 class Validator(ABC):
@@ -566,7 +579,7 @@ class NoneOf(Validator):
     default_message = "Invalid input."
 
     def __init__(self, iterable: typing.Iterable, *, error: str | None = None):
-        self.iterable = iterable
+        self.iterable = _reiterable(iterable)
         self.values_text = ", ".join(str(each) for each in self.iterable)
         self.error: str = error or self.default_message
 
@@ -604,9 +617,9 @@ class OneOf(Validator):
         *,
         error: str | None = None,
     ):
-        self.choices = choices
+        self.choices = _reiterable(choices)
         self.choices_text = ", ".join(str(choice) for choice in self.choices)
-        self.labels = labels if labels is not None else []
+        self.labels = _reiterable(labels) if labels is not None else []
         self.labels_text = ", ".join(str(label) for label in self.labels)
         self.error: str = error or self.default_message
 
