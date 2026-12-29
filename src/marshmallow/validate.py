@@ -362,17 +362,30 @@ class Range(Validator):
         return (self.error or message).format(input=value, min=self.min, max=self.max)
 
     def __call__(self, value: _T) -> _T:
-        if self.min is not None and (
-            value < self.min if self.min_inclusive else value <= self.min
-        ):
+        if self.min is not None:
             message = self.message_min if self.max is None else self.message_all
-            raise ValidationError(self._format_error(value, message))
+            try:
+                below_min = (
+                    value < self.min if self.min_inclusive else value <= self.min
+                )
+            except TypeError as error:
+                # A value that cannot be compared to the bound (e.g. a string
+                # or None against a numeric bound) is invalid input, so report
+                # it like any other validation failure.
+                raise ValidationError(self._format_error(value, message)) from error
+            if below_min:
+                raise ValidationError(self._format_error(value, message))
 
-        if self.max is not None and (
-            value > self.max if self.max_inclusive else value >= self.max
-        ):
+        if self.max is not None:
             message = self.message_max if self.min is None else self.message_all
-            raise ValidationError(self._format_error(value, message))
+            try:
+                above_max = (
+                    value > self.max if self.max_inclusive else value >= self.max
+                )
+            except TypeError as error:
+                raise ValidationError(self._format_error(value, message)) from error
+            if above_max:
+                raise ValidationError(self._format_error(value, message))
 
         return value
 
@@ -399,6 +412,7 @@ class Length(Validator):
     message_max = "Longer than maximum length {max}."
     message_all = "Length must be between {min} and {max}."
     message_equal = "Length must be {equal}."
+    message_invalid = "Invalid input."
 
     def __init__(
         self,
@@ -422,13 +436,28 @@ class Length(Validator):
     def _repr_args(self) -> str:
         return f"min={self.min!r}, max={self.max!r}, equal={self.equal!r}"
 
-    def _format_error(self, value: _SizedT, message: str) -> str:
+    def _format_error(self, value: typing.Any, message: str) -> str:
         return (self.error or message).format(
             input=value, min=self.min, max=self.max, equal=self.equal
         )
 
     def __call__(self, value: _SizedT) -> _SizedT:
-        length = len(value)
+        try:
+            length = len(value)
+        except TypeError as error:
+            # A value without a length (e.g. an int or None) is invalid
+            # input, so report it like any other validation failure.
+            if self.equal is not None:
+                message = self.message_equal
+            elif self.min is not None and self.max is not None:
+                message = self.message_all
+            elif self.min is not None:
+                message = self.message_min
+            elif self.max is not None:
+                message = self.message_max
+            else:
+                message = self.message_invalid
+            raise ValidationError(self._format_error(value, message)) from error
 
         if self.equal is not None:
             if length != self.equal:
