@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from marshmallow import ValidationError, validate
+from marshmallow import Schema, ValidationError, fields, validate
 
 
 @pytest.mark.parametrize(
@@ -464,6 +464,51 @@ def test_range_custom_message():
         v(4)
 
 
+@pytest.mark.parametrize(
+    ("validator", "value", "message"),
+    [
+        (validate.Range(min=1), "abc", "Must be greater than or equal to 1."),
+        (validate.Range(min=1), None, "Must be greater than or equal to 1."),
+        (
+            validate.Range(min=1, min_inclusive=False),
+            "abc",
+            "Must be greater than 1.",
+        ),
+        (validate.Range(max=5), "abc", "Must be less than or equal to 5."),
+        (validate.Range(max=5), None, "Must be less than or equal to 5."),
+        (
+            validate.Range(max=5, max_inclusive=False),
+            "abc",
+            "Must be less than 5.",
+        ),
+        (
+            validate.Range(min=1, max=5),
+            "abc",
+            "Must be greater than or equal to 1 and less than or equal to 5.",
+        ),
+        (
+            validate.Range(min=1, max=5),
+            None,
+            "Must be greater than or equal to 1 and less than or equal to 5.",
+        ),
+    ],
+)
+def test_range_incomparable_value(validator, value, message):
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        validator(value)
+
+
+def test_range_incomparable_value_custom_message():
+    v = validate.Range(min=1, error="{input} is less than {min}")
+    with pytest.raises(ValidationError, match="abc is less than 1"):
+        v("abc")
+
+
+def test_range_no_bounds_accepts_any_value():
+    assert validate.Range()("abc") == "abc"
+    assert validate.Range()(None) is None
+
+
 def test_range_repr():
     assert (
         repr(
@@ -564,6 +609,52 @@ def test_length_custom_message():
     v = validate.Length(None, None, equal=4, error="{input} does not have {equal}")
     with pytest.raises(ValidationError, match="foo does not have 4"):
         v("foo")
+
+
+@pytest.mark.parametrize(
+    ("validator", "value", "message"),
+    [
+        (validate.Length(min=1), 5, "Shorter than minimum length 1."),
+        (validate.Length(min=1), None, "Shorter than minimum length 1."),
+        (validate.Length(max=5), 5, "Longer than maximum length 5."),
+        (
+            validate.Length(min=1, max=5),
+            5,
+            "Length must be between 1 and 5.",
+        ),
+        (validate.Length(equal=3), 5, "Length must be 3."),
+        (validate.Length(), 5, "Invalid input."),
+    ],
+)
+def test_length_unsized_value(validator, value, message):
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        validator(value)
+
+
+def test_length_unsized_value_custom_message():
+    v = validate.Length(min=1, error="{input} is shorter than {min}")
+    with pytest.raises(ValidationError, match="5 is shorter than 1"):
+        v(5)
+
+
+@pytest.mark.parametrize(
+    ("validator", "value", "message"),
+    [
+        (
+            validate.Range(min=1),
+            "abc",
+            "Must be greater than or equal to 1.",
+        ),
+        (validate.Length(min=1), 5, "Shorter than minimum length 1."),
+    ],
+)
+def test_range_and_length_with_raw_field(validator, value, message):
+    class RawSchema(Schema):
+        v = fields.Raw(validate=validator)
+
+    with pytest.raises(ValidationError) as excinfo:
+        RawSchema().load({"v": value})
+    assert excinfo.value.messages == {"v": [message]}
 
 
 def test_length_repr():
