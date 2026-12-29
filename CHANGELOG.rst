@@ -14,6 +14,13 @@ Features:
 - Catch overflow inputs in `_TemporalField` (timestamp and RFC formats)
   (:pr:`3141`).
 
+Bug fixes:
+
+- Raise `ValidationError <marshmallow.exceptions.ValidationError>`
+  (not `TypeError`) from `Range <marshmallow.validate.Range>` and
+  `Length <marshmallow.validate.Length>` validators when the value
+  cannot be compared to the bounds or has no length (:issue:`3162`).
+
 4.4.0 (2026-11-03)
 ------------------
 
