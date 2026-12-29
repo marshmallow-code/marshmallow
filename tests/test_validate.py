@@ -359,6 +359,7 @@ def test_email_valid(valid_email):
         '"very.(),:;<>[]".VERY."very@\\ "very".unusual"@strange.example.com',
         '" "@example.org',
         "user@example",
+        "user@example." + "a" * 64,
         "@nouser.com",
         "example.com",
         "user",
