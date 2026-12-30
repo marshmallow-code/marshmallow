@@ -220,6 +220,9 @@ class URL(Validator):
         if not value:
             raise ValidationError(message)
 
+        if re.search(r"%(?![0-9a-fA-F]{2})", value):
+            raise ValidationError(message)
+
         # Check first if the scheme is valid
         scheme = None
         if "://" in value:

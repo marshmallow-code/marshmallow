@@ -69,6 +69,10 @@ def test_url_absolute_valid(valid_url):
         "http://^@example.com",
         "http://%0G@example.com",
         "http://%@example.com",
+        "http://example.com/%zz",
+        "http://example.com/%2",
+        "http://example.com/?q=%zz",
+        "http://example.com/#%zz",
     ],
 )
 def test_url_absolute_invalid(invalid_url):
