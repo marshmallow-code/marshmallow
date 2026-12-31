@@ -695,7 +695,11 @@ class Schema(metaclass=SchemaMeta):
                 for key in set(data) - fields:
                     value = data[key]
                     if unknown == INCLUDE:
-                        ret_d[key] = value
+                        # Don't overwrite a value that was already deserialized by a
+                        # field, e.g. when the input contains both a field's data_key
+                        # and its attribute name.
+                        if key not in ret_d:
+                            ret_d[key] = value
                     elif unknown == RAISE:
                         error_store.store_error(
                             [self.error_messages["unknown"]],

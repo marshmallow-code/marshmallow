@@ -2082,6 +2082,31 @@ class TestSchemaDeserialization:
         assert data["foo"] == 1
         assert "Foo" not in data
 
+    def test_unknown_fields_deserialization_does_not_overwrite_data_key_field(self):
+        class MySchema(Schema):
+            foo = fields.Integer(data_key="Foo")
+
+        data = MySchema(unknown=INCLUDE).load({"Foo": "1", "foo": 999})
+        assert data == {"foo": 1}
+
+        # the attribute name is still included when the field itself is absent
+        data = MySchema(unknown=INCLUDE).load({"foo": 999})
+        assert data == {"foo": 999}
+
+    def test_unknown_fields_deserialization_does_not_overwrite_attribute(self):
+        class MySchema(Schema):
+            foo = fields.Integer(attribute="bar")
+
+        data = MySchema(unknown=INCLUDE).load({"foo": "1", "bar": 999})
+        assert data == {"bar": 1}
+
+    def test_unknown_fields_deserialization_does_not_overwrite_dotted_attribute(self):
+        class MySchema(Schema):
+            foo = fields.Integer(attribute="bar.baz")
+
+        data = MySchema(unknown=INCLUDE).load({"foo": "1", "bar": 999})
+        assert data == {"bar": {"baz": 1}}
+
     def test_unknown_fields_deserialization_with_index_errors_false(self):
         class MySchema(Schema):
             foo = fields.Integer()
