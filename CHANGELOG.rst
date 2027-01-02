@@ -14,6 +14,12 @@ Features:
 - Catch overflow inputs in `_TemporalField` (timestamp and RFC formats)
   (:pr:`3141`).
 
+Other changes:
+
+- Speed up `String <marshmallow.fields.String>` serialization and
+  deserialization of `str` values (:pr:`3112`).
+  Thanks :user:`g4lb` for the PR.
+
 4.4.0 (2026-11-03)
 ------------------
 
