@@ -214,8 +214,12 @@ microseconds are included in the resulting `datetime.timedelta` object.
     # 4.x
     print(value)  # => datetime.timedelta(seconds=12, microseconds=900000)
 
-The ``serialization_type`` parameter has been removed. Use a custom field or cast the serialized value
-if you need to change the final output type.
+The ``serialization_type`` parameter has been removed, and serialization now
+always returns a float. The ``precision`` argument still selects the time unit;
+it does not round the output to a whole number of those units. For example,
+with the default ``precision="seconds"``, a duration of 123 microseconds is
+serialized as ``0.000123`` rather than the integer ``0`` returned by default in
+3.x. Use a custom field or cast the serialized value if you need integer output.
 
 ``pass_many`` is renamed to ``pass_collection`` in decorators
 *************************************************************
