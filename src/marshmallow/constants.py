@@ -6,6 +6,13 @@ RAISE: typing.Final = "raise"
 
 
 class _Missing:
+    _instance: "_Missing | None" = None
+
+    def __new__(cls) -> typing.Self:
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
     def __bool__(self):
         return False
 
