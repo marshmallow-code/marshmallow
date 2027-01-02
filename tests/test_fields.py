@@ -364,6 +364,20 @@ class TestPluckFiekd:
         assert schema.load(serialized) == deserialized
         assert schema.dump(deserialized) == serialized
 
+    def test_pluck_respects_many_on_schema_instance(self):
+        class ChildSchema(Schema):
+            value = fields.Integer()
+
+        class ParentSchema(Schema):
+            child = fields.Pluck(ChildSchema(many=True), "value")
+
+        schema = ParentSchema()
+        serialized = {"child": [2, 3]}
+        deserialized = {"child": [{"value": 2}, {"value": 3}]}
+
+        assert schema.load(serialized) == deserialized
+        assert schema.dump(deserialized) == serialized
+
 
 class TestListNested:
     @pytest.mark.parametrize("param", ("only", "exclude", "dump_only", "load_only"))
